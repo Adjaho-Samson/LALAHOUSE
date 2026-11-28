@@ -1,29 +1,27 @@
 # LalaHouse — boutique mode
 
-Vitrine e-commerce statique en HTML, CSS et JavaScript vanilla. Aucun backend ni paiement en ligne : les réservations, commandes et questions sont redirigées vers WhatsApp.
+Vitrine e-commerce statique en HTML, CSS et JavaScript vanilla. Aucun backend, aucun paiement en ligne : les réservations, commandes et questions sont redirigées vers WhatsApp.
 
-## Design
+## Direction artistique
 
-La direction artistique actuelle adopte un langage de **magazine de mode contemporain** : plus éditorial, sobre et centré sur les silhouettes.
+Le site adopte un langage de **galerie éditoriale contemporaine** : typographie généreuse, filets fins, angles droits, photographies plein cadre et beaucoup de respiration.
 
-- **Palette** : ivoire `#f7f5f0`, encre `#211f1b`, argile `#a6533d` et nuances sable.
-- **Typographies** : Cormorant Garamond (titres éditoriaux) et Jost (texte / interface), avec des polices système de remplacement.
-- **Composants** : navigation claire et discrète, hero typographique avec collage photo asymétrique, bandeau éditorial, cartes à angles droits, espaces généreux et appels à l'action contrastés.
-- **Principes UX** : priorité à la découverte des pièces, filtres conservés, prix lisibles, commande WhatsApp et livraison locale clairement expliquées.
+- **Palette** : ivoire `#f7f3eb`, papier `#fcfaf6`, sable `#ede4d5`, encre `#1a1813`, olive profond `#2b3024` et terre cuite `#934d2c`.
+- **Typographies** : Cormorant Garamond pour les titres et les citations, Jost pour le texte et l’interface. Des polices système assurent la relève si Google Fonts est indisponible.
+- **Composants** : en-tête collant et discret, hero asymétrique avec cadre décalé, bandeau défilant, cartes d’univers en 3:4, catalogue en 4:5, bande « détail » sombre, récit sur fond sable, étapes et livraison en colonnes séparées par des filets.
+- **Principes UX** : découverte immédiate des pièces, filtres et tri conservés, prix lisibles, états de disponibilité explicites, commande WhatsApp et livraison locale clairement expliquées.
 
-### Lisibilité garantie
+## Qualité et accessibilité
 
-Le thème est volontairement unique (clair sur fond crème, blanc sur fond sombre) afin qu'aucun texte ne puisse devenir invisible :
-
-- contrastes vérifiés d'au moins 4,5:1 pour le texte courant et 3:1 pour les grands titres (WCAG AA) ;
-- l'accent `#6f4f8c` est utilisé pour tout texte violet posé sur un fond clair ;
-- chaque texte posé sur une photo dispose d'un fond plein ou d'un dégradé sombre ;
-- les animations d'apparition ne masquent le contenu que si JavaScript et `IntersectionObserver` sont actifs (`html.js-anim`), avec un repli `noscript` et `@media (scripting: none)` ;
-- le dégradé sur les mots en italique du hero n'est appliqué que si `background-clip:text` est pris en charge, sinon une couleur pleine est utilisée.
+- Contrastes vérifiés : le texte courant atteint au moins 4,5:1 sur chaque fond (WCAG AA), y compris sur le sable et les fonds sombres.
+- Navigation entièrement utilisable au clavier, lien d’évitement, focus visible adapté aux fonds clairs comme sombres.
+- Menu mobile plein écran avec `aria-expanded`, fermeture par `Échap` et blocage du défilement ; fiche produit en `<dialog>` natif avec piège de focus du navigateur.
+- Animations d’apparition conditionnées à `IntersectionObserver` et désactivées avec `prefers-reduced-motion: reduce`. Sans JavaScript, tout le contenu reste visible et la navigation se replie horizontalement.
+- Images dimensionnées (`width`/`height`, `aspect-ratio`) pour éviter les sauts de mise en page, chargement différé hors écran et préchargement du visuel du hero.
 
 ## Lancer en local
 
-Ouvrir `index.html` dans un navigateur, ou lancer un serveur statique depuis la racine du projet, par exemple :
+Ouvrir `index.html` dans un navigateur, ou lancer un serveur statique depuis la racine du projet :
 
 ```sh
 python3 -m http.server 8000
@@ -31,32 +29,33 @@ python3 -m http.server 8000
 
 ## Structure
 
-- `index.html` — page unique : hero, univers, boutique, histoire, savoir-faire, livraison, appel à l'action, pied de page.
-- `css/style.css` / `css/responsive.css` — design system puis adaptations responsive (1100, 900, 768, 560 et 380 px).
+- `index.html` — page unique : annonce, en-tête, hero, bandeau, univers, boutique, bande détail, maison, étapes, livraison, appel à l’action, pied de page, fiche produit.
+- `css/style.css` — jetons de design, base, composants et sections.
+- `css/responsive.css` — adaptations aux points de rupture 1200, 1024, 900, 720, 600 et 420 px.
 - `js/products.js` — catalogue (`window.LALAHOUSE_PRODUCTS`).
 - `js/main.js` — rendu du catalogue, filtres, tri, fiche produit, menu mobile, animations et liens WhatsApp.
-- `assets/images/` — visuels d'ambiance.
+- `assets/images/` — visuels d’ambiance (hero, produits, détail textile, flat-lay).
+- `assets/icons/favicon.svg` — monogramme.
 
 ## Modifier le catalogue
 
-Les articles de départ sont regroupés dans `js/products.js` (`window.LALAHOUSE_PRODUCTS`). Modifier ce fichier pour mettre à jour les prix, descriptions, images, tailles, couleurs et disponibilités. Les trois prix initiaux reprennent les références communiquées par la propriétaire.
+Les articles de départ sont regroupés dans `js/products.js`. Modifier ce fichier pour mettre à jour les prix, descriptions, images, tailles, couleurs et disponibilités. Les champs `id` et `sku` servent aux liens de commande et à la numérotation éditoriale (« Nº 01 »). Les trois prix initiaux reprennent les références communiquées par la propriétaire.
+
+Les compteurs de catégories du catalogue sont recalculés automatiquement à partir de ce fichier.
 
 ## Avant mise en production
 
 - Le numéro WhatsApp confirmé `+229 01 44 60 39 10` est utilisé par les liens de commande et de contact.
 - Les prix affichés reprennent les références communiquées pour la boutique. Stocks, tailles, couleurs et modalités de livraison/retrait restent à confirmer avec LalaHouse.
 - Les tarifs et délais de livraison affichés sont indicatifs et à confirmer.
-- Les photographies générées sont des visuels d'ambiance, et non des photos certifiées des articles réellement vendus.
+- Les photographies générées sont des visuels d’ambiance, et non des photos certifiées des articles réellement vendus.
 - Les polices Google sont facultatives ; des polices système de remplacement sont prévues.
+- Remplacer les chemins relatifs des images `og:image` / `twitter:image` par des URL absolues une fois le domaine connu.
 
-## Refonte — signature éditoriale
+## Commandes WhatsApp
 
-`css/editorial.css`, chargé après les styles responsive historiques, définit la nouvelle direction : ouverture sur une seule silhouette, titres de magazine, tons ivoire et olive, légendes éditoriales et catalogue épuré. Les photographies existantes sont conservées ; elles restent des visuels d’ambiance à remplacer par les photos réelles du stock.
-
-### Photo dans les commandes WhatsApp
-
-- Commander et réserver préremplissent le texte avec la référence, les préférences et **l’URL absolue de la photo**. Le client doit encore envoyer le message dans WhatsApp. Une éventuelle miniature dépend de WhatsApp et n’est pas garantie.
-- Le bouton « Partager avec la photo » apparaît uniquement si le navigateur accepte le partage de fichiers et si la photo a été chargée. Il ouvre le partage système : le client choisit WhatsApp et le contact LalaHouse. Le site ne peut pas imposer le destinataire à cette fonction. Certaines applications ne conservent pas le texte partagé avec un fichier.
+- Commander et réserver préremplissent le texte avec le produit, sa référence, les préférences et **l’URL absolue de la photo**. Le client doit encore envoyer le message dans WhatsApp ; une miniature dépend de WhatsApp et n’est pas garantie.
+- Le bouton « Partager avec la photo » apparaît uniquement si le navigateur accepte le partage de fichiers et si la photo a été chargée. Il ouvre le partage système : le client choisit WhatsApp et le contact LalaHouse. Le site ne peut pas imposer le destinataire.
 - Un lien de téléchargement permet aussi de joindre la photo manuellement.
 - Le partage natif nécessite généralement HTTPS et un appareil compatible. En cas d’annulation, la fiche reste ouverte ; en cas d’échec, la commande classique reste disponible.
-- En production, les images doivent être publiquement accessibles sur le même hébergement. Les liens d’un aperçu temporaire ne conviennent pas aux commandes réelles. Aucun service serveur ni accès à un compte WhatsApp n’a été ajouté.
+- En production, les images doivent être publiquement accessibles sur le même hébergement.
