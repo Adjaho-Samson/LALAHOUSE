@@ -1,135 +1,230 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f5f0">
-  <title>LalaHouse — Le vestiaire contemporain</title>
-  <meta name="description" content="Découvrez le vestiaire LalaHouse : des pièces choisies avec intention, à Porto-Novo et Cotonou. Conseils, réservations et commandes sur WhatsApp.">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="LalaHouse — Le vestiaire contemporain">
-  <meta property="og:description" content="Des pièces choisies avec intention, pour une élégance naturelle au quotidien. Découvrez la sélection et commandez par WhatsApp.">
-  <meta property="og:image" content="assets/images/hero-editorial.jpg">
+  <meta name="theme-color" content="#f7f3eb">
   <meta name="color-scheme" content="light">
+  <title>LalaHouse — Vestiaire contemporain à Porto-Novo</title>
+  <meta name="description" content="Le vestiaire LalaHouse : des pièces choisies avec intention, à découvrir à Porto-Novo et Cotonou. Conseils, réservations et commandes simplement sur WhatsApp.">
+
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:site_name" content="LalaHouse">
+  <meta property="og:title" content="LalaHouse — Vestiaire contemporain">
+  <meta property="og:description" content="Des pièces choisies avec intention, pour une élégance naturelle au quotidien. Découvrez la sélection et commandez sur WhatsApp.">
+  <meta property="og:image" content="assets/images/hero-editorial.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="LalaHouse — Vestiaire contemporain">
+  <meta name="twitter:description" content="Des pièces choisies avec intention, pour une élégance naturelle au quotidien.">
+  <meta name="twitter:image" content="assets/images/hero-editorial.jpg">
+
   <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="preload" as="image" href="assets/images/hero-editorial.jpg" imagesrcset="assets/images/hero-editorial-560.jpg 560w, assets/images/hero-editorial.jpg 928w" imagesizes="(max-width: 900px) 92vw, 500px" fetchpriority="high">
+  <link rel="preload" as="font" type="font/woff2" href="assets/fonts/cormorant-garamond-latin.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="assets/fonts/cormorant-garamond-italic-latin.woff2" crossorigin>
+  <link rel="stylesheet" href="css/fonts.css">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/responsive.css">
-  <link rel="stylesheet" href="css/editorial.css">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "ClothingStore",
+    "name": "LalaHouse",
+    "description": "Boutique de mode à Porto-Novo : une sélection de pièces à découvrir, réserver et commander sur WhatsApp.",
+    "image": "assets/images/hero-editorial.jpg",
+    "telephone": "+2290144603910",
+    "priceRange": "5 000 – 18 000 FCFA",
+    "currenciesAccepted": "XOF",
+    "paymentAccepted": "Commande confirmée sur WhatsApp",
+    "address": {
+      "@type": "PostalAddress",
+      "addressLocality": "Porto-Novo",
+      "addressCountry": "BJ"
+    },
+    "areaServed": [
+      { "@type": "City", "name": "Porto-Novo" },
+      { "@type": "City", "name": "Cotonou" }
+    ]
+  }
+  </script>
+
   <noscript>
     <style>
       .reveal, .hero-anim { opacity: 1 !important; transform: none !important; animation: none !important; }
       .menu-toggle { display: none !important; }
       @media (max-width: 900px) {
-        .nav-links { position: static !important; transform: none !important; width: 100% !important; height: auto !important; flex-direction: row !important; flex-wrap: wrap !important; justify-content: center !important; padding: 8px 0 14px !important; background: transparent !important; box-shadow: none !important; }
-        .nav-links a { border-bottom: 0 !important; padding: 8px 10px !important; font-size: 12px !important; }
-        .hero-section { padding-top: 8px; }
+        .nav { position: static !important; visibility: visible !important; transform: none !important; padding: 0 !important; background: transparent !important; }
+        .nav-list { flex-direction: row !important; flex-wrap: wrap !important; gap: 4px 18px !important; }
+        .nav-list a { font-size: 13px !important; padding: 6px 0 !important; border: 0 !important; }
+        .nav-list .nav-num { display: none !important; }
+        .header-bar { flex-wrap: wrap; padding-bottom: 12px; }
+        .nav-cta, .nav-foot { display: none !important; }
       }
+      .shop-toolbar, .shop-status { display: none !important; }
     </style>
   </noscript>
+
   <script src="js/products.js" defer></script>
   <script src="js/main.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
 
-  <div class="announcement" aria-hidden="true">
-    <div class="announcement-track">
-      <span>Commande simple sur WhatsApp</span><i>✦</i><span>Livraison Porto-Novo &amp; Cotonou</span><i>✦</i><span>Une pièce, un message</span><i>✦</i><span>Conseils personnalisés</span><i>✦</i>
-      <span>Commande simple sur WhatsApp</span><i>✦</i><span>Livraison Porto-Novo &amp; Cotonou</span><i>✦</i><span>Une pièce, un message</span><i>✦</i><span>Conseils personnalisés</span><i>✦</i>
+  <div class="announcement">
+    <div class="announcement-track" aria-hidden="true">
+      <span>Commande simple sur WhatsApp</span><i>✦</i>
+      <span>Livraison Porto-Novo &amp; Cotonou</span><i>✦</i>
+      <span>Une pièce, un message</span><i>✦</i>
+      <span>Conseils personnalisés</span><i>✦</i>
+      <span>Commande simple sur WhatsApp</span><i>✦</i>
+      <span>Livraison Porto-Novo &amp; Cotonou</span><i>✦</i>
+      <span>Une pièce, un message</span><i>✦</i>
+      <span>Conseils personnalisés</span><i>✦</i>
     </div>
   </div>
 
-  <header class="site-header" id="top">
-    <div class="wrap navbar">
-      <a class="logo" href="#top" aria-label="LalaHouse, accueil">
-        <span class="logo-mark">LalaHouse<i>.</i></span>
-        <span class="logo-tag">Mode · Porto-Novo</span>
+  <header class="site-header" id="header">
+    <div class="container header-bar">
+      <a class="brand" href="#top" aria-label="LalaHouse, retour en haut de page">
+        <span class="brand-name">LalaHouse<i>.</i></span>
+        <span class="brand-meta">Vestiaire · Porto-Novo</span>
       </a>
-      <nav class="nav-links" id="primary-nav" aria-label="Navigation principale">
-        <a href="#top" class="is-active">Accueil</a>
-        <a href="#univers">Univers</a>
-        <a href="#boutique">Boutique</a>
-        <a href="#apropos">À propos</a>
-        <a href="#livraison">Livraison</a>
-        <a class="nav-drawer-cta" href="#" data-whatsapp="general">Commander sur WhatsApp <span aria-hidden="true">↗</span></a>
+
+      <nav class="nav" id="primary-nav" aria-label="Navigation principale">
+        <ul class="nav-list">
+          <li><a href="#univers"><span class="nav-num">01</span>Univers</a></li>
+          <li><a href="#boutique"><span class="nav-num">02</span>Boutique</a></li>
+          <li><a href="#apropos"><span class="nav-num">03</span>La maison</a></li>
+          <li><a href="#livraison"><span class="nav-num">04</span>Livraison</a></li>
+        </ul>
+        <a class="nav-cta" href="#" data-whatsapp="general">WhatsApp <span aria-hidden="true">↗</span></a>
+        <div class="nav-foot">
+          <p>Porto-Novo, Bénin</p>
+          <a href="tel:+2290144603910">+229&nbsp;01&nbsp;44&nbsp;60&nbsp;39&nbsp;10</a>
+        </div>
       </nav>
-      <a class="nav-contact" href="#" data-whatsapp="general">WhatsApp <span aria-hidden="true">↗</span></a>
-      <button class="menu-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="primary-nav"><span></span><span></span><span></span></button>
+
+      <button class="menu-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="primary-nav">
+        <span class="menu-toggle-label">Menu</span>
+        <span class="menu-toggle-lines" aria-hidden="true"><i></i><i></i></span>
+      </button>
     </div>
-    <div class="nav-overlay" hidden></div>
   </header>
 
   <main id="main">
-    <section class="hero-section" aria-labelledby="hero-title">
-      <div class="wrap hero-grid">
-        <div class="hero-content">
-          <p class="hero-eyebrow hero-anim"><i aria-hidden="true">✦</i> LalaHouse · Porto-Novo, Bénin</p>
-          <h1 id="hero-title" class="hero-anim">Votre allure.<br><em>Votre signature.</em></h1>
-          <p class="hero-anim">Des pièces choisies avec intention, pour une élégance naturelle au quotidien. Découvrez la sélection et commandez simplement par message.</p>
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow hero-anim"><span class="eyebrow-num">LalaHouse</span> Porto-Novo, Bénin</p>
+          <h1 class="hero-title hero-anim" id="hero-title">Votre allure.<br><em>Votre signature.</em></h1>
+          <p class="hero-lede hero-anim">Des pièces choisies avec intention, pour une élégance naturelle au quotidien. Découvrez la sélection, puis commandez simplement par message.</p>
           <div class="hero-actions hero-anim">
-            <a class="btn btn-primary" href="#boutique">Découvrir la boutique <span aria-hidden="true">↘</span></a>
-            <a class="btn btn-ghost" href="#" data-whatsapp="general">Écrire sur WhatsApp <span aria-hidden="true">↗</span></a>
+            <a class="btn btn-solid" href="#boutique">Découvrir la boutique <span aria-hidden="true">↘</span></a>
+            <a class="btn btn-line" href="#" data-whatsapp="general">Écrire sur WhatsApp <span aria-hidden="true">↗</span></a>
           </div>
-          <div class="editorial-note hero-anim"><span>LE VESTIAIRE</span><p>Des lignes simples.<br>Une présence singulière.</p><a href="#univers">Explorer notre univers ↗</a></div>
+          <ul class="hero-perks hero-anim">
+            <li>Aucun paiement en ligne</li>
+            <li>Livraison Porto-Novo &amp; Cotonou</li>
+            <li>Conseil personnalisé</li>
+          </ul>
         </div>
-        <div class="hero-collage">
-          <figure class="hero-photo hero-photo-main"><img src="assets/images/hero-editorial.jpg" alt="Silhouette en tenue crème dans un studio baigné de lumière" fetchpriority="high" width="928" height="1160"></figure>
-          <div class="editorial-caption"><span>01 / L’esprit LalaHouse</span><span>L’élégance, sans effort.</span></div>
-        </div>
+
+        <figure class="hero-visual hero-anim">
+          <span class="hero-media">
+            <span class="hero-frame" aria-hidden="true"></span>
+            <img src="assets/images/hero-editorial.jpg" srcset="assets/images/hero-editorial-560.jpg 560w, assets/images/hero-editorial.jpg 928w" sizes="(max-width: 900px) 92vw, 500px" alt="Silhouette en tenue crème dans un studio baigné de lumière" width="928" height="1152" fetchpriority="high" decoding="async">
+          </span>
+          <span class="hero-vertical" aria-hidden="true">Porto-Novo · Bénin</span>
+          <figcaption class="hero-caption"><span>L’esprit LalaHouse</span><span>L’élégance, sans effort.</span></figcaption>
+        </figure>
       </div>
-      <a class="hero-scroll" href="#univers">Défiler <i aria-hidden="true">↓</i></a>
+
+      <div class="container hero-foot">
+        <a class="scroll-cue" href="#univers"><span>Défiler</span><i aria-hidden="true"></i></a>
+        <p>Une sélection courte, une commande simple.</p>
+      </div>
     </section>
 
-    <div class="marquee-band" aria-hidden="true">
-      <div class="marquee-track">
-        <span>Hauts <b>✦</b></span><span>Pantalons <b>✦</b></span><span>Ensembles <b>✦</b></span><span>Essentiels <b>✦</b></span><span>Conseil personnalisé <b>✦</b></span><span>Commande WhatsApp <b>✦</b></span>
-        <span>Hauts <b>✦</b></span><span>Pantalons <b>✦</b></span><span>Ensembles <b>✦</b></span><span>Essentiels <b>✦</b></span><span>Conseil personnalisé <b>✦</b></span><span>Commande WhatsApp <b>✦</b></span>
+    <div class="ticker" aria-hidden="true">
+      <div class="ticker-track">
+        <div class="ticker-group">
+          <span>Hauts</span><b>✦</b><span>Pantalons</span><b>✦</b><span>Ensembles</span><b>✦</b><span>Essentiels</span><b>✦</b><span>Conseil personnalisé</span><b>✦</b><span>Commande WhatsApp</span><b>✦</b>
+        </div>
+        <div class="ticker-group">
+          <span>Hauts</span><b>✦</b><span>Pantalons</span><b>✦</b><span>Ensembles</span><b>✦</b><span>Essentiels</span><b>✦</b><span>Conseil personnalisé</span><b>✦</b><span>Commande WhatsApp</span><b>✦</b>
+        </div>
       </div>
     </div>
 
-    <section class="section" id="univers" aria-labelledby="univers-title">
-      <div class="wrap">
-        <div class="section-heading reveal">
-          <p class="eyebrow">Le vestiaire LalaHouse</p>
-          <h2 id="univers-title">Les pièces <em>à découvrir</em></h2>
-          <p>Trois familles d'essentiels pour composer une allure qui vous ressemble, du quotidien aux grandes occasions.</p>
+    <section class="section universe" id="univers" aria-labelledby="univers-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="section-head-main">
+            <p class="eyebrow"><span class="eyebrow-num">01</span> Le vestiaire</p>
+            <h2 id="univers-title">Trois familles,<br><em>une allure.</em></h2>
+          </div>
+          <p class="section-lede">Des essentiels faciles à associer, du quotidien aux occasions qui comptent. Commencez par l’univers qui vous ressemble.</p>
         </div>
-        <div class="univers-grid">
-          <a class="univers-card reveal" href="#boutique" data-category-link="hauts">
-            <img src="assets/images/product-tee.jpg" alt="T-shirt blanc porté dans un studio lumineux" loading="lazy">
-            <div class="univers-info"><small>Les essentiels</small><h3>Hauts &amp; T-shirts</h3><span class="univers-link">Découvrir <i aria-hidden="true">→</i></span></div>
+
+        <div class="universe-grid">
+          <a class="universe-card reveal" href="#boutique" data-category-link="hauts">
+            <span class="universe-media">
+              <img src="assets/images/product-tee.jpg" srcset="assets/images/product-tee-560.jpg 560w, assets/images/product-tee.jpg 928w" sizes="(max-width: 720px) 92vw, (max-width: 900px) 29vw, 420px" alt="T-shirt blanc porté dans un studio lumineux" width="928" height="1152" loading="lazy" decoding="async">
+              <span class="universe-index">01</span>
+            </span>
+            <span class="universe-meta">
+              <span class="universe-text"><span class="universe-title">Hauts &amp; T-shirts</span><span class="universe-sub">Les essentiels</span></span>
+              <span class="universe-arrow" aria-hidden="true">→</span>
+            </span>
           </a>
-          <a class="univers-card reveal" href="#boutique" data-category-link="bas">
-            <img src="assets/images/product-trousers.jpg" alt="Pantalon chic au tombé fluide" loading="lazy">
-            <div class="univers-info"><small>La ligne</small><h3>Pantalons</h3><span class="univers-link">Découvrir <i aria-hidden="true">→</i></span></div>
+
+          <a class="universe-card reveal" href="#boutique" data-category-link="bas">
+            <span class="universe-media">
+              <img src="assets/images/product-trousers.jpg" srcset="assets/images/product-trousers-560.jpg 560w, assets/images/product-trousers.jpg 928w" sizes="(max-width: 720px) 92vw, (max-width: 900px) 29vw, 420px" alt="Pantalon chic au tombé fluide" width="928" height="1152" loading="lazy" decoding="async">
+              <span class="universe-index">02</span>
+            </span>
+            <span class="universe-meta">
+              <span class="universe-text"><span class="universe-title">Pantalons</span><span class="universe-sub">La ligne</span></span>
+              <span class="universe-arrow" aria-hidden="true">→</span>
+            </span>
           </a>
-          <a class="univers-card reveal" href="#boutique" data-category-link="ensembles">
-            <img src="assets/images/product-set.jpg" alt="Ensemble coordonné dans un décor aux tons naturels" loading="lazy">
-            <div class="univers-info"><small>Tout en harmonie</small><h3>Ensembles</h3><span class="univers-link">Découvrir <i aria-hidden="true">→</i></span></div>
+
+          <a class="universe-card reveal" href="#boutique" data-category-link="ensembles">
+            <span class="universe-media">
+              <img src="assets/images/product-set.jpg" srcset="assets/images/product-set-560.jpg 560w, assets/images/product-set.jpg 928w" sizes="(max-width: 720px) 92vw, (max-width: 900px) 29vw, 420px" alt="Ensemble coordonné dans un décor aux tons naturels" width="928" height="1152" loading="lazy" decoding="async">
+              <span class="universe-index">03</span>
+            </span>
+            <span class="universe-meta">
+              <span class="universe-text"><span class="universe-title">Ensembles</span><span class="universe-sub">Tout en harmonie</span></span>
+              <span class="universe-arrow" aria-hidden="true">→</span>
+            </span>
           </a>
         </div>
       </div>
     </section>
 
-    <section class="section shop-section" id="boutique" aria-labelledby="shop-title">
-      <div class="wrap">
-        <div class="section-heading reveal">
-          <p class="eyebrow">La sélection du moment</p>
-          <h2 id="shop-title">Les pièces <em>à adopter.</em></h2>
-          <p>Prix affichés en FCFA. Disponibilité, tailles et couleurs se confirment simplement par message.</p>
+    <section class="section shop" id="boutique" aria-labelledby="shop-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="section-head-main">
+            <p class="eyebrow"><span class="eyebrow-num">02</span> La sélection</p>
+            <h2 id="shop-title">Les pièces <em>à adopter.</em></h2>
+          </div>
+          <p class="section-lede">Prix affichés en FCFA. Tailles, couleurs et disponibilité se confirment simplement par message.</p>
         </div>
+
         <div class="shop-toolbar reveal">
           <div class="filter-tabs" role="group" aria-label="Filtrer les articles par catégorie">
-            <button class="filter-button is-active" type="button" data-filter="all" aria-pressed="true">Tout voir <span>03</span></button>
-            <button class="filter-button" type="button" data-filter="hauts" aria-pressed="false">Hauts</button>
-            <button class="filter-button" type="button" data-filter="bas" aria-pressed="false">Pantalons</button>
-            <button class="filter-button" type="button" data-filter="ensembles" aria-pressed="false">Ensembles</button>
+            <button class="filter-button is-active" type="button" data-filter="all" aria-pressed="true">Tout voir <span data-count="all">03</span></button>
+            <button class="filter-button" type="button" data-filter="hauts" aria-pressed="false">Hauts <span data-count="hauts">01</span></button>
+            <button class="filter-button" type="button" data-filter="bas" aria-pressed="false">Pantalons <span data-count="bas">01</span></button>
+            <button class="filter-button" type="button" data-filter="ensembles" aria-pressed="false">Ensembles <span data-count="ensembles">01</span></button>
           </div>
-          <div class="toolbar-options">
-            <label class="sort-control">Prix
+
+          <div class="toolbar-selects">
+            <label class="select-field">Prix
               <select id="price-filter" aria-label="Filtrer par prix">
                 <option value="all">Tous les prix</option>
                 <option value="under-10000">Moins de 10 000 FCFA</option>
@@ -137,14 +232,14 @@
                 <option value="over-15000">Plus de 15 000 FCFA</option>
               </select>
             </label>
-            <label class="sort-control">Disponibilité
+            <label class="select-field">Disponibilité
               <select id="availability-filter" aria-label="Filtrer par disponibilité">
                 <option value="all">Toutes</option>
                 <option value="available">Disponibles</option>
                 <option value="confirm">À confirmer</option>
               </select>
             </label>
-            <label class="sort-control">Trier par
+            <label class="select-field">Trier
               <select id="sort-products" aria-label="Trier les articles">
                 <option value="featured">Sélection</option>
                 <option value="price-asc">Prix croissant</option>
@@ -153,103 +248,153 @@
             </label>
           </div>
         </div>
-        <div class="creations-grid" id="product-grid" aria-live="polite"></div>
-        <p class="catalog-note">Les prix reprennent les références communiquées pour LalaHouse. Disponibilité, tailles et couleurs sont à confirmer auprès de la boutique. Les photographies sont des visuels d'ambiance et peuvent différer des articles proposés.</p>
+
+        <p class="shop-status" id="shop-status" role="status" aria-live="polite">3 pièces</p>
+        <div class="product-grid" id="product-grid"></div>
+        <noscript>
+          <div class="no-js-note">
+            <p>Le catalogue interactif nécessite JavaScript. Écrivez-nous sur WhatsApp : nous vous envoyons la sélection, les prix et les disponibilités à jour.</p>
+            <a class="btn btn-solid" href="https://wa.me/2290144603910?text=Bonjour%20LalaHouse%2C%20je%20souhaite%20recevoir%20la%20s%C3%A9lection%20et%20les%20prix%20%C3%A0%20jour." target="_blank" rel="noopener">Écrire sur WhatsApp <span aria-hidden="true">↗</span></a>
+          </div>
+        </noscript>
+        <p class="catalog-note">Les prix reprennent les références communiquées pour LalaHouse. Disponibilité, tailles et couleurs sont à confirmer auprès de la boutique. Les photographies sont des visuels d’ambiance et peuvent différer des articles proposés.</p>
       </div>
     </section>
 
-    <section class="story-section" id="apropos" aria-labelledby="story-title">
-      <div class="wrap story-grid">
-        <div class="story-media reveal">
-          <img src="assets/images/product-set.jpg" alt="Tenue coordonnée dans un décor chaleureux" loading="lazy">
-          <p class="story-quote">« Le style n'a pas besoin d'être compliqué. »<span>LalaHouse</span></p>
+    <section class="detail-band" aria-labelledby="detail-title">
+      <div class="container detail-inner">
+        <figure class="detail-media reveal">
+          <img src="assets/images/detail-textile.jpg" srcset="assets/images/detail-textile-560.jpg 560w, assets/images/detail-textile.jpg 1122w" sizes="(max-width: 900px) 92vw, 570px" alt="Détail d’une manche de chemise en lin olive ajustée à la main" width="1122" height="1402" loading="lazy" decoding="async">
+          <figcaption>Le détail — matières &amp; tombé</figcaption>
+        </figure>
+        <div class="detail-copy reveal">
+          <p class="eyebrow eyebrow-light"><span class="eyebrow-num">03</span> Le détail</p>
+          <h2 id="detail-title">Le soin du détail,<br><em>sans artifice.</em></h2>
+          <p>Des lignes nettes, des tombés fluides et une palette de tons naturels : nos pièces se choisissent pour la façon dont elles accompagnent le geste quotidien.</p>
+          <ul class="detail-list">
+            <li><span>01</span> Des coupes simples, faciles à porter</li>
+            <li><span>02</span> Une palette de tons naturels</li>
+            <li><span>03</span> Un conseil personnalisé, par message</li>
+          </ul>
+          <a class="link-arrow" href="#boutique">Voir les pièces <span aria-hidden="true">↗</span></a>
         </div>
-        <div class="story-content reveal">
-          <p class="eyebrow">Notre histoire</p>
+      </div>
+    </section>
+
+    <section class="section story" id="apropos" aria-labelledby="story-title">
+      <div class="container story-inner">
+        <div class="story-copy reveal">
+          <p class="eyebrow"><span class="eyebrow-num">04</span> La maison</p>
           <h2 id="story-title">Bienvenue chez <em>LalaHouse.</em></h2>
-          <div data-paragraphs>
-            <p>LalaHouse est une boutique de mode dédiée à la découverte de vêtements qui allient style, élégance et simplicité. Nous réunissons une sélection d'articles que vous pouvez découvrir, réserver et commander directement depuis WhatsApp.</p>
-            <p>Un article vous plaît ? Choisissez vos préférences et envoyez-nous un message. Nous vous confirmerons sa disponibilité ainsi que les modalités de livraison, sans pression et sans paiement en ligne.</p>
+          <p>LalaHouse est une boutique de mode dédiée à la découverte de vêtements qui allient style, élégance et simplicité. Nous réunissons une sélection d’articles que vous pouvez découvrir, réserver et commander directement depuis WhatsApp.</p>
+          <p>Un article vous plaît ? Choisissez vos préférences et envoyez-nous un message. Nous vous confirmerons sa disponibilité ainsi que les modalités de livraison, sans pression et sans paiement en ligne.</p>
+          <div class="story-sign">
+            <span class="monogram" aria-hidden="true">L</span>
+            <span class="story-sign-text"><strong>LalaHouse</strong><span>Porto-Novo · Bénin</span></span>
           </div>
-          <div class="story-signature">
-            <span class="avatar" aria-hidden="true">L</span>
-            <span><strong>LalaHouse</strong><span>Porto-Novo · Bénin</span></span>
-          </div>
-          <a class="btn btn-primary" href="#" data-whatsapp="general">Parlons de votre prochaine pièce <span aria-hidden="true">↗</span></a>
+          <a class="btn btn-solid" href="#" data-whatsapp="general">Parlons de votre prochaine pièce <span aria-hidden="true">↗</span></a>
+        </div>
+
+        <figure class="story-media reveal">
+          <img src="assets/images/atelier-flatlay.jpg" srcset="assets/images/atelier-flatlay-560.jpg 560w, assets/images/atelier-flatlay.jpg 1122w" sizes="(max-width: 900px) 92vw, 560px" alt="Blazer crème, chemise olive, pantalon brun et sandales disposés sur un sol sable" width="1122" height="1402" loading="lazy" decoding="async">
+          <figcaption class="story-quote">« Le style n’a pas besoin d’être compliqué. »<span>LalaHouse</span></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="campaign" id="campagne" aria-labelledby="campaign-title">
+      <img class="campaign-bg" src="assets/images/campaign-motion.jpg" srcset="assets/images/campaign-motion-560.jpg 560w, assets/images/campaign-motion-1024.jpg 1024w, assets/images/campaign-motion.jpg 1536w" sizes="100vw" alt="Silhouette en ensemble olive marchant dans une galerie de plâtre baignée de lumière naturelle" width="1536" height="1024" loading="lazy" decoding="async">
+      <div class="container campaign-inner">
+        <div class="campaign-card reveal">
+          <p class="eyebrow"><span class="eyebrow-num">05</span> Campagne</p>
+          <h2 id="campaign-title">Le mouvement,<br><em>la lumière.</em></h2>
+          <p>Un tombé souple, une lumière naturelle : des pièces qui suivent le geste, du matin au soir.</p>
+          <a class="link-arrow" href="#boutique">Voir la sélection <span aria-hidden="true">↗</span></a>
         </div>
       </div>
     </section>
 
-    <section class="section" id="savoirfaire" aria-labelledby="process-title">
-      <div class="wrap">
-        <div class="section-heading reveal">
-          <p class="eyebrow">Notre façon de faire</p>
-          <h2 id="process-title">Simple, du choix <em>à la livraison.</em></h2>
-          <p>Du premier regard à votre commande, nous restons disponibles pour vous guider.</p>
+    <section class="section process" id="savoirfaire" aria-labelledby="process-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="section-head-main">
+            <p class="eyebrow"><span class="eyebrow-num">06</span> Notre façon de faire</p>
+            <h2 id="process-title">Simple, du choix <em>à la livraison.</em></h2>
+          </div>
+          <p class="section-lede">Du premier regard à votre commande, nous restons disponibles pour vous guider — sans formulaire compliqué.</p>
         </div>
-        <div class="process-grid">
-          <article class="process-card reveal">
-            <span class="process-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M7 11.5 16 6l9 5.5v10L16 27l-9-5.5v-10Z"/><path d="m7.5 11.8 8.5 5 8.5-5M16 17v9.5M11.5 8.8l9 5.3"/></svg></span>
-            <h3>Une sélection soignée</h3>
-            <p>Des vêtements à découvrir et à adopter selon vos envies, choisis pour leur allure et leur simplicité.</p>
-          </article>
-          <article class="process-card reveal">
-            <span class="process-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M26 15.3a10.4 10.4 0 0 1-15.4 9.1L6 26l1.6-4.4A10.4 10.4 0 1 1 26 15.3Z"/><path d="M12 14c.5 2.8 2.2 4.4 5.7 5.7"/></svg></span>
-            <h3>Un échange personnalisé</h3>
-            <p>Une question sur un article ? Écrivez-nous directement sur WhatsApp, nous répondons à vos besoins.</p>
-          </article>
-          <article class="process-card reveal">
-            <span class="process-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M4 9h15v13H4zM19 13h5l4 5v4h-9z"/><circle cx="9" cy="24" r="2.5"/><circle cx="23" cy="24" r="2.5"/></svg></span>
-            <h3>Une commande facile</h3>
-            <p>Réservez votre pièce en quelques clics. Aucun paiement n'est effectué sur le site.</p>
-          </article>
-        </div>
+
+        <ol class="process-list">
+          <li class="reveal">
+            <span class="process-num">01</span>
+            <h3>Choisir</h3>
+            <p>Parcourez la sélection, ouvrez une pièce et choisissez la taille et la couleur qui vous conviennent.</p>
+          </li>
+          <li class="reveal">
+            <span class="process-num">02</span>
+            <h3>Écrire</h3>
+            <p>Un message WhatsApp suffit. Nous confirmons la disponibilité et répondons à vos questions.</p>
+          </li>
+          <li class="reveal">
+            <span class="process-num">03</span>
+            <h3>Recevoir</h3>
+            <p>Livraison à Porto-Novo ou Cotonou, ou retrait sur rendez-vous. Aucun paiement sur le site.</p>
+          </li>
+        </ol>
       </div>
     </section>
 
-    <section class="section delivery-section" id="livraison" aria-labelledby="delivery-title">
-      <div class="wrap">
-        <div class="section-heading reveal">
-          <p class="eyebrow">On vous renseigne</p>
-          <h2 id="delivery-title">La livraison, <em>en toute clarté.</em></h2>
-          <p>Les modalités ci-dessous sont données à titre indicatif et restent à confirmer avec la boutique au moment de votre commande.</p>
+    <section class="section delivery" id="livraison" aria-labelledby="delivery-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="section-head-main">
+            <p class="eyebrow"><span class="eyebrow-num">07</span> Livraison &amp; retrait</p>
+            <h2 id="delivery-title">La livraison, <em>en toute clarté.</em></h2>
+          </div>
+          <p class="section-lede">Tarifs et délais indicatifs, confirmés avec la boutique au moment de votre commande.</p>
         </div>
+
         <div class="delivery-grid">
           <article class="delivery-card reveal">
-            <span class="delivery-glyph" aria-hidden="true">01</span>
+            <span class="delivery-num">01</span>
             <h3>Porto-Novo</h3>
             <p class="delivery-price">1 000 <small>FCFA</small></p>
-            <p class="delivery-time">Délai indicatif : 24 h</p>
+            <p class="delivery-note">Délai indicatif : 24 h</p>
           </article>
           <article class="delivery-card reveal">
-            <span class="delivery-glyph" aria-hidden="true">02</span>
+            <span class="delivery-num">02</span>
             <h3>Cotonou</h3>
             <p class="delivery-price">1 500 <small>FCFA</small></p>
-            <p class="delivery-time">Délai indicatif : 24 à 48 h</p>
+            <p class="delivery-note">Délai indicatif : 24 à 48 h</p>
           </article>
           <article class="delivery-card reveal">
-            <span class="delivery-glyph" aria-hidden="true">03</span>
+            <span class="delivery-num">03</span>
             <h3>Retrait à Porto-Novo</h3>
             <p class="delivery-price is-free">Gratuit</p>
-            <p class="delivery-time">Sur rendez-vous, après confirmation</p>
+            <p class="delivery-note">Sur rendez-vous, après confirmation</p>
           </article>
         </div>
-        <p class="delivery-cta reveal"><a class="btn btn-dark" href="#" data-whatsapp="delivery">Demander les modalités <span aria-hidden="true">↗</span></a></p>
+
+        <div class="delivery-foot reveal">
+          <p>Une question sur les modalités ? Nous vous répondons directement.</p>
+          <a class="btn btn-solid" href="#" data-whatsapp="delivery">Demander les modalités <span aria-hidden="true">↗</span></a>
+        </div>
       </div>
     </section>
 
-    <section class="cta-section" id="contact" aria-labelledby="cta-title">
-      <div class="wrap cta-inner">
-        <p class="eyebrow reveal">Une création vous plaît ?</p>
-        <h2 id="cta-title" class="reveal">Votre prochaine pièce<br>n'est qu'à un <em>message.</em></h2>
+    <section class="cta" id="contact" aria-labelledby="cta-title">
+      <img class="cta-bg" src="assets/images/hero-editorial.jpg" srcset="assets/images/hero-editorial-560.jpg 560w, assets/images/hero-editorial.jpg 928w" sizes="100vw" alt="" width="928" height="1152" loading="lazy" decoding="async">
+      <div class="container cta-inner">
+        <p class="eyebrow eyebrow-light reveal"><span class="eyebrow-num">08</span> Une pièce vous plaît ?</p>
+        <h2 id="cta-title" class="reveal">Votre prochaine pièce<br>n’est qu’à un <em>message.</em></h2>
         <p class="reveal">Choisissez la taille, la couleur et la quantité : nous confirmons ensemble la disponibilité et les modalités de livraison.</p>
         <ul class="cta-points reveal">
           <li><i aria-hidden="true">✦</i> Réponse sur WhatsApp</li>
           <li><i aria-hidden="true">✦</i> Porto-Novo &amp; Cotonou</li>
           <li><i aria-hidden="true">✦</i> Aucun paiement en ligne</li>
         </ul>
-        <div class="hero-actions reveal">
-          <a class="btn btn-primary" href="#" data-whatsapp="general">Commander sur WhatsApp <span aria-hidden="true">↗</span></a>
+        <div class="hero-actions cta-actions reveal">
+          <a class="btn btn-light" href="#" data-whatsapp="general">Commander sur WhatsApp <span aria-hidden="true">↗</span></a>
           <a class="btn btn-ghost" href="#boutique">Voir la boutique <span aria-hidden="true">↘</span></a>
         </div>
       </div>
@@ -257,46 +402,47 @@
   </main>
 
   <footer class="site-footer">
-    <div class="wrap">
-      <div class="footer-grid">
+    <div class="container">
+      <div class="footer-top">
         <div class="footer-brand">
-          <span class="logo-mark">LalaHouse<i>.</i></span>
-          <span class="logo-tag">Mode · Porto-Novo</span>
+          <span class="brand-name brand-name--footer">LalaHouse<i>.</i></span>
           <p>Des vêtements à découvrir, un style à faire vôtre. Une commande simple, un échange humain.</p>
+          <a class="footer-wa" href="#" data-whatsapp="general">Écrire sur WhatsApp <span aria-hidden="true">↗</span></a>
         </div>
-        <div class="footer-box">
-          <h4>Explorer</h4>
+
+        <nav class="footer-col" aria-label="Explorer la boutique">
+          <h3>Explorer</h3>
           <ul>
+            <li><a href="#univers">Les univers</a></li>
             <li><a href="#boutique">La boutique</a></li>
-            <li><a href="#univers">Nos univers</a></li>
-            <li><a href="#apropos">À propos</a></li>
+            <li><a href="#apropos">La maison</a></li>
             <li><a href="#savoirfaire">Notre façon de faire</a></li>
           </ul>
-        </div>
-        <div class="footer-box">
-          <h4>Besoin d'aide ?</h4>
+        </nav>
+
+        <nav class="footer-col" aria-label="Aide et livraison">
+          <h3>Besoin d’aide ?</h3>
           <ul>
             <li><a href="#livraison">Livraison &amp; retrait</a></li>
             <li><a href="#" data-whatsapp="delivery">Questions livraison</a></li>
-            <li><a href="#" data-whatsapp="general">Nous écrire sur WhatsApp</a></li>
+            <li><a href="#" data-whatsapp="general">Nous écrire</a></li>
           </ul>
-        </div>
-        <div class="footer-box footer-contact">
-          <h4>Nous trouver</h4>
+        </nav>
+
+        <div class="footer-col">
+          <h3>Nous joindre</h3>
           <ul>
-            <li><i aria-hidden="true">✦</i> Porto-Novo, Bénin</li>
-            <li><i aria-hidden="true">✦</i> <a href="#" data-whatsapp="general">+229 01 44 60 39 10</a></li>
-            <li><i aria-hidden="true">✦</i> Commande sur WhatsApp</li>
+            <li>Porto-Novo, Bénin</li>
+            <li><a href="tel:+2290144603910">+229&nbsp;01&nbsp;44&nbsp;60&nbsp;39&nbsp;10</a></li>
+            <li>Commande sur WhatsApp</li>
           </ul>
-          <div class="social-icons">
-            <a href="#" data-whatsapp="general">WhatsApp <span aria-hidden="true">↗</span></a>
-          </div>
         </div>
       </div>
+
       <div class="footer-bottom">
         <span>© <span id="year">2026</span> LalaHouse. Tous droits réservés.</span>
-        <span>Une commande simple, un échange humain.</span>
-        <a href="#top">Retour en haut ↑</a>
+        <span>Vestiaire contemporain · Porto-Novo</span>
+        <a href="#top">Retour en haut <span aria-hidden="true">↑</span></a>
       </div>
     </div>
   </footer>

@@ -9,17 +9,25 @@
   const dialogContent = document.getElementById('dialog-content');
   const toast = document.getElementById('toast');
   const menuToggle = document.querySelector('.menu-toggle');
-  const navLinks = document.getElementById('primary-nav');
-  const navOverlay = document.querySelector('.nav-overlay');
+  const nav = document.getElementById('primary-nav');
   const header = document.querySelector('.site-header');
+  const status = document.getElementById('shop-status');
+  const pageRegions = ['main', '.site-footer', '.whatsapp-float']
+    .map((selector) => document.querySelector(selector))
+    .filter(Boolean);
+
+  const reduceMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const money = new Intl.NumberFormat('fr-FR');
 
   let activeCategory = 'all';
   let toastTimer;
   let shareFile = null;
   let productRequest = 0;
 
-  const formatPrice = (price) => `${new Intl.NumberFormat('fr-FR').format(price)} FCFA`;
-  const escapeHTML = (value) => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+  const formatPrice = (price) => `${money.format(price)} FCFA`;
+  const escapeHTML = (value) => String(value).replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[char]));
   const whatsappLink = (message) => `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
   const messages = {
     general: 'Bonjour LalaHouse, je souhaite découvrir vos articles et connaître les modalités de commande. Merci !',
@@ -41,7 +49,7 @@
   /* ---------- Apparitions au défilement ---------- */
   let revealObserver = null;
   try {
-    if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if ('IntersectionObserver' in window && !reduceMotion) {
       revealObserver = new IntersectionObserver((entries, observer) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
@@ -70,18 +78,22 @@
   }
 
   /* ---------- Catalogue ---------- */
-  function cardTemplate(product, index) {
-    return `<article class="creation-card reveal" style="--card-index:${index}" data-product-id="${escapeHTML(product.id)}">
+  function cardTemplate(product) {
+    return `<article class="creation-card reveal" data-product-id="${escapeHTML(product.id)}">
       <button class="creation-image" type="button" data-open-product="${escapeHTML(product.id)}" aria-label="Voir le détail de ${escapeHTML(product.name)}">
-        <img src="${escapeHTML(product.image)}" alt="${escapeHTML(product.alt)}" loading="lazy">
+        <img src="${escapeHTML(product.image)}" srcset="${escapeHTML(product.image.replace('.jpg', '-560.jpg'))} 560w, ${escapeHTML(product.image)} 928w" sizes="(max-width: 720px) 92vw, (max-width: 900px) 45vw, 420px" alt="${escapeHTML(product.alt)}" width="928" height="1152" loading="lazy" decoding="async">
         <span class="category-label">${escapeHTML(product.categoryLabel)}</span>
         <span class="creation-zoom" aria-hidden="true">Voir la pièce <b>↗</b></span>
       </button>
       <div class="creation-info">
+        <div class="creation-top">
+          <span>Nº ${escapeHTML(product.sku || '—')}</span>
+          <span class="creation-avail"><i aria-hidden="true"></i>${escapeHTML(product.availability)}</span>
+        </div>
         <h3>${escapeHTML(product.name)}</h3>
         <p>${escapeHTML(product.description)}</p>
         <div class="creation-actions">
-          <span class="price-note">Prix<strong>${formatPrice(product.price)}</strong><small>${escapeHTML(product.availability)}</small></span>
+          <p class="price-note"><span>Prix</span><strong>${formatPrice(product.price)}</strong></p>
           <button class="order-btn" type="button" data-open-product="${escapeHTML(product.id)}">Commander <span aria-hidden="true">↗</span></button>
         </div>
       </div>
@@ -108,10 +120,24 @@
     const visible = filteredProducts();
     if (!visible.length) {
       grid.innerHTML = '<div class="empty-state"><span class="empty-mark" aria-hidden="true">—</span><h3>Aucun article dans cette sélection</h3><p>Essayez un autre filtre ou contactez-nous : nous vous aidons à trouver la pièce idéale.</p><button class="reset-filters" type="button">Réinitialiser les filtres</button></div>';
-      return;
+    } else {
+      grid.innerHTML = visible.map(cardTemplate).join('');
+      observeReveals(grid);
     }
-    grid.innerHTML = visible.map(cardTemplate).join('');
-    observeReveals(grid);
+    if (status) {
+      const count = visible.length;
+      status.textContent = `${count} pièce${count > 1 ? 's' : ''} affichée${count > 1 ? 's' : ''}`;
+    }
+  }
+
+  function syncCounts() {
+    document.querySelectorAll('[data-count]').forEach((node) => {
+      const category = node.dataset.count;
+      const total = category === 'all'
+        ? products.length
+        : products.filter((product) => product.category === category).length;
+      node.textContent = String(total).padStart(2, '0');
+    });
   }
 
   function syncFilterButtons(category) {
@@ -140,9 +166,11 @@
     shareFile = null;
     const request = ++productRequest;
 
-    dialogContent.innerHTML = `<div class="modal-media"><img src="${escapeHTML(product.image)}" alt="${escapeHTML(product.alt)}"></div>
+    dialogContent.innerHTML = `<div class="modal-media">
+        <img src="${escapeHTML(product.image)}" srcset="${escapeHTML(product.image.replace('.jpg', '-560.jpg'))} 560w, ${escapeHTML(product.image)} 928w" sizes="(max-width: 900px) 92vw, 480px" alt="${escapeHTML(product.alt)}" width="928" height="1152" decoding="async">
+      </div>
       <div class="modal-body">
-        <span class="category-label">${escapeHTML(product.categoryLabel)}</span>
+        <span class="category-label">${escapeHTML(product.categoryLabel)} · Nº ${escapeHTML(product.sku || '—')}</span>
         <h2 id="dialog-title">${escapeHTML(product.name)}</h2>
         <p class="modal-price">${formatPrice(product.price)}</p>
         <p class="modal-description">${escapeHTML(product.description)}</p>
@@ -153,17 +181,21 @@
         </ul>
         <p class="modal-stock"><i aria-hidden="true"></i> Disponibilité à confirmer auprès de la boutique</p>
         <form class="order-form" id="order-form" data-product-id="${escapeHTML(product.id)}">
-          <label for="order-size">Taille souhaitée</label>
-          <select id="order-size" name="size" required>
-            <option value="">Choisir une taille</option>
-            ${product.sizes.map((size) => `<option value="${escapeHTML(size)}">${escapeHTML(size)}</option>`).join('')}
-            <option value="Autre">Autre / à préciser</option>
-          </select>
-          <label for="order-color">Couleur souhaitée</label>
-          <select id="order-color" name="color" required>
-            <option value="">Choisir une couleur</option>
-            ${product.colors.map((color) => `<option value="${escapeHTML(color)}">${escapeHTML(color)}</option>`).join('')}
-          </select>
+          <div class="form-row">
+            <label class="field" for="order-size">Taille
+              <select id="order-size" name="size" required>
+                <option value="">Choisir</option>
+                ${product.sizes.map((size) => `<option value="${escapeHTML(size)}">${escapeHTML(size)}</option>`).join('')}
+                <option value="Autre">Autre / à préciser</option>
+              </select>
+            </label>
+            <label class="field" for="order-color">Couleur
+              <select id="order-color" name="color" required>
+                <option value="">Choisir</option>
+                ${product.colors.map((color) => `<option value="${escapeHTML(color)}">${escapeHTML(color)}</option>`).join('')}
+              </select>
+            </label>
+          </div>
           <div class="quantity-row">
             <label for="order-quantity">Quantité</label>
             <div class="quantity-control">
@@ -172,13 +204,13 @@
               <button type="button" data-quantity="plus" aria-label="Augmenter la quantité">+</button>
             </div>
           </div>
-          <p class="visual-disclaimer">Les visuels sont des images d'ambiance. Le modèle, la taille, la couleur et la disponibilité sont à confirmer par message.</p>
-          <button class="btn btn-dark dialog-order" type="submit" data-intent="commander">Commander sur WhatsApp <span aria-hidden="true">↗</span></button>
+          <p class="visual-disclaimer">Les visuels sont des images d’ambiance. Le modèle, la taille, la couleur et la disponibilité sont à confirmer par message.</p>
+          <button class="btn btn-solid dialog-order" type="submit" data-intent="commander">Commander sur WhatsApp <span aria-hidden="true">↗</span></button>
           <button class="btn btn-line dialog-reserve" type="submit" data-intent="reserver">Réserver cet article <span aria-hidden="true">↗</span></button>
-          <button class="btn btn-line dialog-share" type="submit" data-intent="share" hidden>Partager avec la photo ↗</button>
+          <button class="btn btn-line dialog-share" type="submit" data-intent="share" hidden>Partager avec la photo <span aria-hidden="true">↗</span></button>
           <a class="photo-download" href="${escapeHTML(product.image)}" download="${escapeHTML(product.id)}.jpg">Télécharger la photo ↓</a>
           <p class="share-help">La commande WhatsApp inclut le lien de la photo, pas de pièce jointe automatique. Si le partage photo est proposé, choisissez WhatsApp puis le contact LalaHouse : +229 01 44 60 39 10. Selon l’appareil, le texte peut devoir être envoyé séparément.</p>
-          <p class="no-payment">Aucun paiement n'est effectué sur le site.</p>
+          <p class="no-payment">Aucun paiement n’est effectué sur le site.</p>
         </form>
       </div>`;
 
@@ -207,8 +239,11 @@
 
   function closeDialog() {
     if (!dialog) return;
-    if (dialog.open) dialog.close();
-    else dialog.removeAttribute('open');
+    if (typeof dialog.close === 'function' && dialog.open) {
+      dialog.close();
+    } else {
+      dialog.removeAttribute('open');
+    }
     document.body.classList.remove('dialog-open');
   }
 
@@ -220,9 +255,8 @@
     if (!product) return;
     const data = new FormData(form);
     const intent = event.submitter?.dataset.intent || 'commander';
-    const verb = intent === 'reserver' ? 'réserver' : 'commander';
-    const message = `Bonjour LalaHouse,\n\nJe souhaite ${verb} cet article :\n\nProduit : ${product.name}\nRéférence : ${product.id}\nPrix : ${formatPrice(product.price)}\nTaille : ${data.get('size')}\nCouleur : ${data.get('color')}\nQuantité : ${data.get('quantity')}\n\nPhoto de l’article : ${new URL(product.image, document.baseURI).href}\n\nMerci de me confirmer sa disponibilité et les modalités de livraison.\n\nJe note que la photo est un visuel d’ambiance et peut différer de l’article proposé.`;
     if (intent === 'share' && shareFile) {
+      const message = `Bonjour LalaHouse,\n\nJe souhaite commander cet article :\n\nProduit : ${product.name}\nRéférence : ${product.id}\nTaille : ${data.get('size')}\nCouleur : ${data.get('color')}\nQuantité : ${data.get('quantity')}\n\nMerci de me confirmer sa disponibilité et les modalités de livraison.`;
       try {
         await navigator.share({ files: [shareFile], text: message, title: product.name });
       } catch (error) {
@@ -230,6 +264,8 @@
       }
       return;
     }
+    const verb = intent === 'reserver' ? 'réserver' : 'commander';
+    const message = `Bonjour LalaHouse,\n\nJe souhaite ${verb} cet article :\n\nProduit : ${product.name}\nRéférence : ${product.id}\nPrix : ${formatPrice(product.price)}\nTaille : ${data.get('size')}\nCouleur : ${data.get('color')}\nQuantité : ${data.get('quantity')}\n\nPhoto de l’article : ${new URL(product.image, document.baseURI).href}\n\nMerci de me confirmer sa disponibilité et les modalités de livraison.\n\nJe note que la photo est un visuel d’ambiance et peut différer de l’article proposé.`;
     showToast('Ouverture de WhatsApp avec le lien de la photo…');
     closeDialog();
     openWhatsApp(message);
@@ -237,21 +273,30 @@
 
   /* ---------- Menu mobile ---------- */
   function setMenu(open) {
-    if (!menuToggle) return;
+    if (!menuToggle || !nav) return;
     menuToggle.setAttribute('aria-expanded', String(open));
     menuToggle.setAttribute('aria-label', open ? 'Fermer le menu' : 'Ouvrir le menu');
     menuToggle.classList.toggle('is-open', open);
-    navLinks?.classList.toggle('is-open', open);
+    nav.classList.toggle('is-open', open);
     document.body.classList.toggle('menu-open', open);
-    if (navOverlay) {
-      navOverlay.hidden = !open;
-      navOverlay.classList.toggle('is-visible', open);
+    const label = menuToggle.querySelector('.menu-toggle-label');
+    if (label) label.textContent = open ? 'Fermer' : 'Menu';
+    pageRegions.forEach((region) => {
+      if (open) region.setAttribute('inert', '');
+      else region.removeAttribute('inert');
+    });
+    if (open) {
+      window.requestAnimationFrame(() => {
+        if (nav.classList.contains('is-open')) nav.querySelector('.nav-list a')?.focus();
+      });
+    } else if (nav.contains(document.activeElement)) {
+      menuToggle.focus();
     }
   }
 
   menuToggle?.addEventListener('click', () => setMenu(menuToggle.getAttribute('aria-expanded') !== 'true'));
-  navOverlay?.addEventListener('click', () => setMenu(false));
-  navLinks?.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setMenu(false)));
+  document.querySelector('.brand')?.addEventListener('click', () => setMenu(false));
+  nav?.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setMenu(false)));
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && document.body.classList.contains('menu-open')) setMenu(false);
   });
@@ -311,26 +356,33 @@
   ['price-filter', 'availability-filter', 'sort-products'].forEach((id) => document.getElementById(id)?.addEventListener('change', renderProducts));
 
   /* ---------- En-tête au défilement ---------- */
-  const updateHeader = () => header?.classList.toggle('is-scrolled', window.scrollY > 12);
+  const updateHeader = () => header?.classList.toggle('is-scrolled', window.scrollY > 8);
   window.addEventListener('scroll', updateHeader, { passive: true });
   updateHeader();
 
   /* ---------- Lien de navigation actif ---------- */
-  const navAnchors = [...document.querySelectorAll('.nav-links a[href^="#"]')]
+  const navAnchors = [...document.querySelectorAll('.nav-list a[href^="#"]')]
     .filter((link) => (link.getAttribute('href') || '').length > 1);
   const sections = navAnchors
     .map((link) => document.querySelector(link.getAttribute('href')))
     .filter(Boolean);
   const markActive = () => {
-    const offset = window.scrollY + 140;
+    if (!sections.length) return;
+    const offset = window.scrollY + (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--header-h'), 10) || 76) + 80;
     let current = sections[0];
     sections.forEach((section) => { if (section.offsetTop <= offset) current = section; });
-    navAnchors.forEach((link) => link.classList.toggle('is-active', link.getAttribute('href') === `#${current.id}`));
+    navAnchors.forEach((link) => {
+      const active = link.getAttribute('href') === `#${current.id}`;
+      link.classList.toggle('is-active', active);
+      if (active) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
   };
   window.addEventListener('scroll', markActive, { passive: true });
   markActive();
 
   /* ---------- Initialisation ---------- */
+  syncCounts();
   renderProducts();
   observeReveals(document);
   const year = document.getElementById('year');

@@ -2,6 +2,7 @@
 window.LALAHOUSE_PRODUCTS = [
   {
     id: "tshirt-premium",
+    sku: "01",
     name: "T-Shirt Premium",
     category: "hauts",
     categoryLabel: "Hauts & T-shirts",
@@ -16,6 +17,7 @@ window.LALAHOUSE_PRODUCTS = [
   },
   {
     id: "pantalon-chic",
+    sku: "02",
     name: "Pantalon Chic",
     category: "bas",
     categoryLabel: "Pantalons",
@@ -30,6 +32,7 @@ window.LALAHOUSE_PRODUCTS = [
   },
   {
     id: "ensemble-complet",
+    sku: "03",
     name: "Ensemble Complet",
     category: "ensembles",
     categoryLabel: "Ensembles",
