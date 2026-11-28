@@ -254,6 +254,11 @@
   .story-media img { aspect-ratio: 3 / 4; }
   .story-quote { font-size: 18px; max-width: 230px; }
 
+  .campaign { display: block; min-height: 0; }
+  .campaign-bg { position: static; width: 100%; height: auto; aspect-ratio: 4 / 5; object-position: 68% 28%; }
+  .campaign-inner { margin-top: calc(-1 * var(--space-12)); padding-block: 0 var(--space-10); }
+  .campaign-card { width: 100%; padding: var(--space-6); }
+
   .process-list,
   .delivery-grid { grid-template-columns: minmax(0, 1fr); gap: 26px; }
   .process-list h3 { margin: 8px 0 6px; }

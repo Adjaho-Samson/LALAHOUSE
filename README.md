@@ -7,8 +7,9 @@ Vitrine e-commerce statique en HTML, CSS et JavaScript vanilla. Aucun backend, a
 Le site adopte un langage de **galerie éditoriale contemporaine** : typographie généreuse, filets fins, angles droits, photographies plein cadre et beaucoup de respiration.
 
 - **Palette** : ivoire `#f7f3eb`, papier `#fcfaf6`, sable `#ede4d5`, encre `#1a1813`, olive profond `#2b3024` et terre cuite `#934d2c`.
-- **Typographies** : Cormorant Garamond pour les titres et les citations, Jost pour le texte et l’interface. Des polices système assurent la relève si Google Fonts est indisponible.
-- **Composants** : en-tête collant et discret, hero asymétrique avec cadre décalé, bandeau défilant, cartes d’univers en 3:4, catalogue en 4:5, bande « détail » sombre, récit sur fond sable, étapes et livraison en colonnes séparées par des filets.
+- **Typographies** : Cormorant Garamond pour les titres et les citations, Jost pour le texte et l’interface. Les deux familles variables sont **auto-hébergées** en WOFF2 (`assets/fonts/`, licence SIL OFL) : aucune requête vers Google Fonts, rendu identique hors ligne.
+- **Composants** : en-tête collant et discret, hero asymétrique avec cadre décalé, bandeau défilant, cartes d’univers en 3:4, catalogue en 4:5, bande « détail » sombre, récit sur fond sable, **campagne pleine largeur** avec carte éditoriale superposée, étapes et livraison en colonnes séparées par des filets.
+- **Système** : `css/style.css` déclare d’abord la palette source, puis une couche sémantique (surfaces, texte, filets, focus, échelles typographique et d’espacement, mouvement, composants). Les composants consomment cette couche pour les couleurs, les filets et la typographie ; les échelles d’espacement et de mouvement servent de référence pour les évolutions, ce qui permet de faire évoluer le thème sans toucher aux valeurs hexadécimales.
 - **Principes UX** : découverte immédiate des pièces, filtres et tri conservés, prix lisibles, états de disponibilité explicites, commande WhatsApp et livraison locale clairement expliquées.
 
 ## Qualité et accessibilité
@@ -29,12 +30,14 @@ python3 -m http.server 8000
 
 ## Structure
 
-- `index.html` — page unique : annonce, en-tête, hero, bandeau, univers, boutique, bande détail, maison, étapes, livraison, appel à l’action, pied de page, fiche produit.
-- `css/style.css` — jetons de design, base, composants et sections.
+- `index.html` — page unique : annonce, en-tête, hero, bandeau, univers, boutique, bande détail, maison, campagne, étapes, livraison, appel à l’action, pied de page, fiche produit.
+- `css/style.css` — système de design (jetons), base, composants et sections.
+- `css/fonts.css` — déclarations `@font-face` des polices auto-hébergées (latin et latin-extended, romain et italique).
 - `css/responsive.css` — adaptations aux points de rupture 1200, 1024, 900, 720, 600 et 420 px.
 - `js/products.js` — catalogue (`window.LALAHOUSE_PRODUCTS`).
 - `js/main.js` — rendu du catalogue, filtres, tri, fiche produit, menu mobile, animations et liens WhatsApp.
-- `assets/images/` — visuels d’ambiance (hero, produits, détail textile, flat-lay).
+- `assets/images/` — visuels d’ambiance (hero, produits, détail textile, flat-lay, campagne) avec variantes 560 px et 1024 px pour le responsive.
+- `assets/fonts/` — fichiers WOFF2 variables et licences SIL OFL de Cormorant Garamond et Jost.
 - `assets/icons/favicon.svg` — monogramme.
 
 ## Modifier le catalogue
@@ -49,7 +52,7 @@ Les compteurs de catégories du catalogue sont recalculés automatiquement à pa
 - Les prix affichés reprennent les références communiquées pour la boutique. Stocks, tailles, couleurs et modalités de livraison/retrait restent à confirmer avec LalaHouse.
 - Les tarifs et délais de livraison affichés sont indicatifs et à confirmer.
 - Les photographies générées sont des visuels d’ambiance, et non des photos certifiées des articles réellement vendus.
-- Les polices Google sont facultatives ; des polices système de remplacement sont prévues.
+- Les polices sont auto-hébergées ; vérifier que le serveur sert bien les `.woff2` avec le type `font/woff2` et que la mise en cache longue durée est activée.
 - Remplacer les chemins relatifs des images `og:image` / `twitter:image` par des URL absolues une fois le domaine connu.
 
 ## Commandes WhatsApp

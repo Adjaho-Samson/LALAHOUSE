@@ -21,9 +21,9 @@
 
   <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg">
   <link rel="preload" as="image" href="assets/images/hero-editorial.jpg" imagesrcset="assets/images/hero-editorial-560.jpg 560w, assets/images/hero-editorial.jpg 928w" imagesizes="(max-width: 900px) 92vw, 500px" fetchpriority="high">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="preload" as="font" type="font/woff2" href="assets/fonts/cormorant-garamond-latin.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="assets/fonts/cormorant-garamond-italic-latin.woff2" crossorigin>
+  <link rel="stylesheet" href="css/fonts.css">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/responsive.css">
 
@@ -302,11 +302,23 @@
       </div>
     </section>
 
+    <section class="campaign" id="campagne" aria-labelledby="campaign-title">
+      <img class="campaign-bg" src="assets/images/campaign-motion.jpg" srcset="assets/images/campaign-motion-560.jpg 560w, assets/images/campaign-motion-1024.jpg 1024w, assets/images/campaign-motion.jpg 1536w" sizes="100vw" alt="Silhouette en ensemble olive marchant dans une galerie de plâtre baignée de lumière naturelle" width="1536" height="1024" loading="lazy" decoding="async">
+      <div class="container campaign-inner">
+        <div class="campaign-card reveal">
+          <p class="eyebrow"><span class="eyebrow-num">05</span> Campagne</p>
+          <h2 id="campaign-title">Le mouvement,<br><em>la lumière.</em></h2>
+          <p>Un tombé souple, une lumière naturelle : des pièces qui suivent le geste, du matin au soir.</p>
+          <a class="link-arrow" href="#boutique">Voir la sélection <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </section>
+
     <section class="section process" id="savoirfaire" aria-labelledby="process-title">
       <div class="container">
         <div class="section-head reveal">
           <div class="section-head-main">
-            <p class="eyebrow"><span class="eyebrow-num">05</span> Notre façon de faire</p>
+            <p class="eyebrow"><span class="eyebrow-num">06</span> Notre façon de faire</p>
             <h2 id="process-title">Simple, du choix <em>à la livraison.</em></h2>
           </div>
           <p class="section-lede">Du premier regard à votre commande, nous restons disponibles pour vous guider — sans formulaire compliqué.</p>
@@ -336,7 +348,7 @@
       <div class="container">
         <div class="section-head reveal">
           <div class="section-head-main">
-            <p class="eyebrow"><span class="eyebrow-num">06</span> Livraison &amp; retrait</p>
+            <p class="eyebrow"><span class="eyebrow-num">07</span> Livraison &amp; retrait</p>
             <h2 id="delivery-title">La livraison, <em>en toute clarté.</em></h2>
           </div>
           <p class="section-lede">Tarifs et délais indicatifs, confirmés avec la boutique au moment de votre commande.</p>
@@ -373,7 +385,7 @@
     <section class="cta" id="contact" aria-labelledby="cta-title">
       <img class="cta-bg" src="assets/images/hero-editorial.jpg" srcset="assets/images/hero-editorial-560.jpg 560w, assets/images/hero-editorial.jpg 928w" sizes="100vw" alt="" width="928" height="1152" loading="lazy" decoding="async">
       <div class="container cta-inner">
-        <p class="eyebrow eyebrow-light reveal"><span class="eyebrow-num">07</span> Une pièce vous plaît ?</p>
+        <p class="eyebrow eyebrow-light reveal"><span class="eyebrow-num">08</span> Une pièce vous plaît ?</p>
         <h2 id="cta-title" class="reveal">Votre prochaine pièce<br>n’est qu’à un <em>message.</em></h2>
         <p class="reveal">Choisissez la taille, la couleur et la quantité : nous confirmons ensemble la disponibilité et les modalités de livraison.</p>
         <ul class="cta-points reveal">
