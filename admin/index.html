@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#f7f3eb">
+  <title>Espace boutique — LalaHouse</title>
+  <meta name="description" content="Back-office LalaHouse : pièces, coloris, tailles, photographies multi-angles, séquences 360° et publication du catalogue.">
+  <link rel="icon" type="image/svg+xml" href="../assets/icons/favicon.svg">
+  <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/cormorant-garamond-latin.woff2" crossorigin>
+  <link rel="stylesheet" href="../css/fonts.css">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body class="admin-body">
+  <a class="skip-link" href="#admin-main">Aller au contenu</a>
+
+  <header class="admin-header">
+    <div class="admin-header__bar">
+      <a class="admin-brand" href="../index.html">
+        <span class="brand-name">LalaHouse<i>.</i></span>
+        <span class="admin-brand__tag">Espace boutique</span>
+      </a>
+      <div class="admin-header__actions">
+        <span class="admin-source" data-source-badge>Source : chargement…</span>
+        <a class="admin-ghost-btn" href="../index.html" target="_blank" rel="noopener">Voir la boutique <span aria-hidden="true">↗</span></a>
+        <button class="admin-ghost-btn" type="button" data-preview-toggle aria-pressed="false">Aperçu local <span aria-hidden="true">◐</span></button>
+        <button class="admin-solid-btn" type="button" data-export>Exporter le JSON <span aria-hidden="true">↓</span></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="admin-main" id="admin-main">
+    <section class="admin-intro">
+      <div>
+        <p class="eyebrow"><span class="eyebrow-num">Back-office</span> Catalogue</p>
+        <h1>Gérer le vestiaire</h1>
+        <p>Chaque pièce publiée apparaît sur le portant et dans le visualiseur, avec ses coloris, ses tailles et ses vues photographiques. Aucune modification de code n’est nécessaire.</p>
+      </div>
+      <dl class="admin-stats" data-stats></dl>
+    </section>
+
+    <div class="admin-grid">
+      <!-- Liste des pièces -->
+      <aside class="admin-list" aria-labelledby="admin-list-title">
+        <div class="admin-list__head">
+          <h2 id="admin-list-title">Pièces <span data-count-products>0</span></h2>
+          <button class="admin-link-btn" type="button" data-add-product>+ Nouvelle pièce</button>
+        </div>
+        <ul class="admin-list__items" data-product-list></ul>
+        <p class="admin-list__hint">Glissez une pièce pour changer son ordre sur le portant.</p>
+      </aside>
+
+      <!-- Formulaire -->
+      <section class="admin-editor" aria-live="polite" data-editor>
+        <div class="admin-empty" data-editor-empty>
+          <h2>Sélectionnez une pièce</h2>
+          <p>Choisissez une pièce dans la liste pour renseigner ses photographies, coloris, tailles et informations.</p>
+        </div>
+      </section>
+
+      <!-- Publication -->
+      <aside class="admin-publish" aria-labelledby="publish-title">
+        <h2 id="publish-title">Publication</h2>
+        <p class="admin-publish__lede">Le site lit <code>data/products.json</code> ; si Supabase est configuré, la table <code>store_products</code> est prioritaire.</p>
+
+        <div class="admin-publish__block">
+          <h3>1 · Brouillon local</h3>
+          <p>Vos modifications sont enregistrées dans ce navigateur uniquement.</p>
+          <p class="admin-save-state" data-save-state role="status">Aucune modification.</p>
+          <div class="admin-publish__actions">
+            <button class="admin-solid-btn admin-btn--full" type="button" data-save>Enregistrer le brouillon</button>
+            <button class="admin-ghost-btn admin-btn--full" type="button" data-discard>Revenir à la version publiée</button>
+          </div>
+        </div>
+
+        <div class="admin-publish__block">
+          <h3>2 · Mise en ligne</h3>
+          <p>Exportez le fichier, puis remplacez <code>data/products.json</code> dans le dépôt. La publication est immédiate pour tous les visiteurs.</p>
+          <div class="admin-publish__actions">
+            <button class="admin-ghost-btn admin-btn--full" type="button" data-export>Exporter data/products.json</button>
+            <label class="admin-file-btn admin-btn--full">
+              Importer un JSON
+              <input type="file" accept="application/json,.json" data-import hidden>
+            </label>
+          </div>
+        </div>
+
+        <div class="admin-publish__block" data-supabase-block>
+          <h3>3 · Supabase <span class="admin-tag">facultatif</span></h3>
+          <p data-supabase-note>Connectez Supabase pour publier sans toucher au dépôt.</p>
+          <div data-supabase-auth></div>
+          <div class="admin-publish__actions" data-supabase-actions hidden>
+            <button class="admin-solid-btn admin-btn--full" type="button" data-supabase-publish>Publier sur Supabase</button>
+            <button class="admin-ghost-btn admin-btn--full" type="button" data-supabase-load>Recharger depuis Supabase</button>
+            <button class="admin-ghost-btn admin-btn--full" type="button" data-supabase-signout>Se déconnecter</button>
+          </div>
+        </div>
+
+        <div class="admin-publish__block admin-publish__block--muted">
+          <h3>Rappel</h3>
+          <ul class="admin-reminders">
+            <li>Aucun paiement n’est traité par le site : la commande se confirme sur WhatsApp.</li>
+            <li>Les champs non renseignés s’affichent « à confirmer » — jamais de valeur inventée.</li>
+            <li>Formats conseillés : WebP ou JPEG, 900 × 1200 px, fond ivoire homogène.</li>
+            <li>Séquence 360° : 12 à 36 images nommées <code>nom-01.jpg … nom-36.jpg</code>.</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <div class="admin-toast" role="status" aria-live="polite" data-admin-toast></div>
+
+  <script type="module" src="admin.js"></script>
+</body>
+</html>

@@ -1,64 +1,153 @@
-# LalaHouse — boutique mode
+# LalaHouse — showroom de mode
 
-Vitrine e-commerce statique en HTML, CSS et JavaScript vanilla. Aucun backend, aucun paiement en ligne : les réservations, commandes et questions sont redirigées vers WhatsApp.
+Boutique vitrine en HTML, CSS et JavaScript natifs (modules ES, aucun build). Aucun
+paiement en ligne : réservations, commandes et questions sont confirmées sur WhatsApp.
 
-## Direction artistique
-
-Le site adopte un langage de **galerie éditoriale contemporaine** : typographie généreuse, filets fins, angles droits, photographies plein cadre et beaucoup de respiration.
-
-- **Palette** : ivoire `#f7f3eb`, papier `#fcfaf6`, sable `#ede4d5`, encre `#1a1813`, olive profond `#2b3024` et terre cuite `#934d2c`.
-- **Typographies** : Cormorant Garamond pour les titres et les citations, Jost pour le texte et l’interface. Les deux familles variables sont **auto-hébergées** en WOFF2 (`assets/fonts/`, licence SIL OFL) : aucune requête vers Google Fonts, rendu identique hors ligne.
-- **Composants** : en-tête collant et discret, hero asymétrique avec cadre décalé, bandeau défilant, cartes d’univers en 3:4, catalogue en 4:5, bande « détail » sombre, récit sur fond sable, **campagne pleine largeur** avec carte éditoriale superposée, étapes et livraison en colonnes séparées par des filets.
-- **Système** : `css/style.css` déclare d’abord la palette source, puis une couche sémantique (surfaces, texte, filets, focus, échelles typographique et d’espacement, mouvement, composants). Les composants consomment cette couche pour les couleurs, les filets et la typographie ; les échelles d’espacement et de mouvement servent de référence pour les évolutions, ce qui permet de faire évoluer le thème sans toucher aux valeurs hexadécimales.
-- **Principes UX** : découverte immédiate des pièces, filtres et tri conservés, prix lisibles, états de disponibilité explicites, commande WhatsApp et livraison locale clairement expliquées.
-
-## Qualité et accessibilité
-
-- Contrastes vérifiés : le texte courant atteint au moins 4,5:1 sur chaque fond (WCAG AA), y compris sur le sable et les fonds sombres.
-- Navigation entièrement utilisable au clavier, lien d’évitement, focus visible adapté aux fonds clairs comme sombres.
-- Menu mobile plein écran avec `aria-expanded`, fermeture par `Échap` et blocage du défilement ; fiche produit en `<dialog>` natif avec piège de focus du navigateur.
-- Animations d’apparition conditionnées à `IntersectionObserver` et désactivées avec `prefers-reduced-motion: reduce`. Sans JavaScript, tout le contenu reste visible et la navigation se replie horizontalement.
-- Images dimensionnées (`width`/`height`, `aspect-ratio`) pour éviter les sauts de mise en page, chargement différé hors écran et préchargement du visuel du hero.
+La refonte transforme le catalogue en **showroom numérique** dont les deux signatures
+sont le **portant interactif** et le **visualiseur de vêtement** (rotation simulée à
+partir de photographies, ou rotation 3D réelle si un modèle est fourni).
 
 ## Lancer en local
 
-Ouvrir `index.html` dans un navigateur, ou lancer un serveur statique depuis la racine du projet :
+Le site utilise des modules ES et `fetch` : il doit être servi en HTTP (ouvrir
+`index.html` directement fonctionne, mais seul le catalogue de repli est alors chargé).
 
 ```sh
 python3 -m http.server 8000
+# boutique : http://localhost:8000/
+# back-office : http://localhost:8000/admin/
 ```
 
-## Structure
+## Architecture
 
-- `index.html` — page unique : annonce, en-tête, hero, bandeau, univers, boutique, bande détail, maison, campagne, étapes, livraison, appel à l’action, pied de page, fiche produit.
-- `css/style.css` — système de design (jetons), base, composants et sections.
-- `css/fonts.css` — déclarations `@font-face` des polices auto-hébergées (latin et latin-extended, romain et italique).
-- `css/responsive.css` — adaptations aux points de rupture 1200, 1024, 900, 720, 600 et 420 px.
-- `js/products.js` — catalogue (`window.LALAHOUSE_PRODUCTS`).
-- `js/main.js` — rendu du catalogue, filtres, tri, fiche produit, menu mobile, animations et liens WhatsApp.
-- `assets/images/` — visuels d’ambiance (hero, produits, détail textile, flat-lay, campagne) avec variantes 560 px et 1024 px pour le responsive.
-- `assets/fonts/` — fichiers WOFF2 variables et licences SIL OFL de Cormorant Garamond et Jost.
-- `assets/icons/favicon.svg` — monogramme.
+```
+index.html                 page unique : hero, portant, collections, campagne, maison,
+                           livraison, CTA + visualiseur, panier, guide des tailles
+admin/index.html           back-office (hors index, noindex)
+data/products.json         source de vérité du catalogue (publiée avec le site)
+css/style.css              système de design (jetons) + page éditoriale
+css/showroom.css           portant, visualiseur, configurateur, panier, guide
+css/responsive.css         points de rupture 1200 · 1024 · 900 · 720 · 600 · 420
+css/fonts.css              @font-face auto-hébergées (Cormorant Garamond, Jost)
+js/catalog.js              chargement + normalisation du catalogue (Supabase → JSON → repli)
+js/config/supabase.js      configuration Supabase (facultative, clé anon uniquement)
+js/rack.js                 le portant : inertie, pointeur, clavier, filtres, vue index
+js/viewer.js               visualiseur : rotation simulée / séquence 360 / modèle 3D
+js/three-viewer.js         rendu 3D chargé à la demande (WebGL + GLB)
+js/cart.js                 sélection (localStorage) + message WhatsApp structuré
+js/ui.js                   WhatsApp, notifications, transition cinématographique
+js/lib/motion.js           GSAP + ScrollTrigger (locaux), respect de prefers-reduced-motion
+js/products.js             repli hors ligne (si data/products.json est inaccessible)
+js/main.js                 entrée : montage, navigation, menu mobile, révélations, SEO
+admin/admin.js             édition du catalogue, brouillon, export/import, publication
+supabase/schema.sql        table `store_products`, historique et politiques RLS
+assets/vendor/gsap/        GSAP 3.12.5 et ScrollTrigger (MIT, servis en local)
+assets/images/             visuels d'ambiance + pièces suspendues (face/dos, coloris)
+```
 
-## Modifier le catalogue
+## Le portant interactif
 
-Les articles de départ sont regroupés dans `js/products.js`. Modifier ce fichier pour mettre à jour les prix, descriptions, images, tailles, couleurs et disponibilités. Les champs `id` et `sku` servent aux liens de commande et à la numérotation éditoriale (« Nº 01 »). Les trois prix initiaux reprennent les références communiquées par la propriétaire.
+- Les pièces sont suspendues à des cintres photographiés ; la barre est un objet
+  graphique (dégradé bois, montants, ombres).
+- La hauteur de chaque vêtement est **calculée à partir du ratio réel de la photo**
+  (896 × 1200), et le crochet de chaque type de pièce est mesuré dans l'image :
+  t-shirt 8,9 %, pantalon 5,8 %, ensemble 7,9 %. Le crochet tombe donc toujours
+  exactement sur la barre.
+- Glissement à la souris, au trackpad (delta horizontal), au doigt (pointeur unifié),
+  inertie amortie, résistance aux extrémités, flèches clavier, boutons précédent/suivant.
+- Survol : la pièce se soulève légèrement et son étiquette de prix descend au bout de
+  son fil. Sélection : la pièce active est mise en valeur.
+- Vue « index » pour celles et ceux qui préfèrent une liste.
+- Filtres par famille recalculés depuis le catalogue ; compteurs automatiques.
+- Sans JavaScript, la scène est masquée et le contenu éditorial reste lisible.
 
-Les compteurs de catégories du catalogue sont recalculés automatiquement à partir de ce fichier.
+## Le visualiseur
 
-## Avant mise en production
+Trois modes, toujours annoncés explicitement dans un badge :
 
-- Le numéro WhatsApp confirmé `+229 01 44 60 39 10` est utilisé par les liens de commande et de contact.
-- Les prix affichés reprennent les références communiquées pour la boutique. Stocks, tailles, couleurs et modalités de livraison/retrait restent à confirmer avec LalaHouse.
-- Les tarifs et délais de livraison affichés sont indicatifs et à confirmer.
-- Les photographies générées sont des visuels d’ambiance, et non des photos certifiées des articles réellement vendus.
-- Les polices sont auto-hébergées ; vérifier que le serveur sert bien les `.woff2` avec le type `font/woff2` et que la mise en cache longue durée est activée.
-- Remplacer les chemins relatifs des images `og:image` / `twitter:image` par des URL absolues une fois le domaine connu.
+| Situation | Ce qui est affiché | Ce qui n'est pas prétendu |
+| --- | --- | --- |
+| `frames360` renseigné | « Rotation 360° · N vues photographiées » | — |
+| Vue dos disponible | « Rotation simulée · 2 vues » | aucune 3D réelle |
+| Face seule | « Vue face · rotation limitée » (rotation bornée à ±52°) | aucune vue inventée |
+| `model3d` renseigné + WebGL | « Modèle 3D · rotation réelle » | — |
 
-## Commandes WhatsApp
+- Rotation au glissement souris/tactile, inertie, clavier (flèches), molette et
+  trackpad pour le zoom (100–240 %), boutons de zoom.
+- Navigation Face / Dos / Profil / Détail : chaque bouton s'active dès que la photo
+  correspondante existe, sinon il est désactivé et un message explique pourquoi.
+- Fondu doux lors du changement de coloris ; repli par fondu (sans 3D CSS) sur les
+  navigateurs qui ne gèrent pas `preserve-3d`.
+- Three.js n'est téléchargé que si la pièce déclare un `model3d` et que l'appareil
+  supporte WebGL.
+- Retour au portant par bouton, `Échap` ou clic sur le fond ; focus rendu à l'élément
+  d'origine.
 
-- Commander et réserver préremplissent le texte avec le produit, sa référence, les préférences et **l’URL absolue de la photo**. Le client doit encore envoyer le message dans WhatsApp ; une miniature dépend de WhatsApp et n’est pas garantie.
-- Le bouton « Partager avec la photo » apparaît uniquement si le navigateur accepte le partage de fichiers et si la photo a été chargée. Il ouvre le partage système : le client choisit WhatsApp et le contact LalaHouse. Le site ne peut pas imposer le destinataire.
-- Un lien de téléchargement permet aussi de joindre la photo manuellement.
-- Le partage natif nécessite généralement HTTPS et un appareil compatible. En cas d’annulation, la fiche reste ouverte ; en cas d’échec, la commande classique reste disponible.
-- En production, les images doivent être publiquement accessibles sur le même hébergement.
+## Configurateur
+
+- Couleurs : échantillons visuels, nom du coloris, images propres à chaque coloris.
+- Tailles XS → XXL : les tailles non proposées (ou de stock 0) sont barrées et
+  désactivées ; impossible d'ajouter sans taille valide.
+- Guide des tailles interactif (`<dialog>` natif, fermeture par `Échap`).
+- Prix, description, composition, coupe, entretien, origine, disponibilité et
+  référence. **Un champ non renseigné affiche « À confirmer »** — aucune donnée
+  commerciale n'est inventée.
+- Ajout à la sélection : animation de la pièce vers le panier + confirmation visuelle.
+
+## Panier et commande
+
+La sélection est conservée localement (`localStorage`), puis transformée en message
+WhatsApp qui reprend produit, référence, coloris, taille, quantité, prix unitaire et
+l'URL absolue de la photo. Le total affiché est **indicatif** ; la disponibilité, la
+livraison et le règlement sont confirmés par la boutique. Aucun paiement n'est traité.
+
+## Administration
+
+`/admin/` (ajouté au `noindex`) permet de gérer, sans toucher au code :
+
+- nom, référence, famille, collection, prix, disponibilité, étiquette éditoriale ;
+- description, texte du visualiseur, composition, coupe, origine, entretien ;
+- photographies **face, dos, profil, détail** (chemin ou URL) ;
+- coloris multiples avec teinte, identifiant et images dédiées ;
+- tailles proposées et stock par taille ;
+- séquence 360° (une URL par ligne) et champ `model3d` ;
+- ordre des pièces sur le portant (glisser-déposer).
+
+Publication :
+
+1. **Brouillon local** — enregistré automatiquement dans le navigateur ; le bouton
+   « Aperçu local » fait afficher ce brouillon par la boutique de ce navigateur
+   (`localStorage`), sans affecter les visiteurs.
+2. **Export JSON** — remplace `data/products.json` dans le dépôt : mise en ligne
+   immédiate pour tous.
+3. **Supabase (facultatif)** — exécutez `supabase/schema.sql`, renseignez
+   `SUPABASE_URL` et `SUPABASE_ANON_KEY` dans `js/config/supabase.js`, créez un
+   utilisateur dans Authentication, puis publiez depuis le back-office. La lecture est
+   publique, l'écriture réservée aux comptes authentifiés (RLS), chaque publication
+   archivant la version précédente.
+
+> Ne jamais placer la clé `service_role` dans le dépôt : seule la clé `anon` est
+> publique.
+
+## Performance, SEO, accessibilité
+
+- Images dimensionnées (`width`, `height`, `aspect-ratio`), `srcset` 560 px / taille
+  native, `loading="lazy"` hors écran, `fetchpriority="high"` sur le hero, WebP généré
+  pour les visuels de pièces.
+- GSAP et ScrollTrigger servis en local (aucune requête tierce), animations interrompues
+  et transformations composées ; le portant s'arrête quand l'onglet est masqué.
+- `prefers-reduced-motion` : aucune transition de pièce, révélations désactivées,
+  contenu immédiatement visible.
+- Accessibilité : lien d'évitement, focus visible adapté aux fonds clairs et sombres,
+  libellés explicites, `aria-pressed` / `aria-checked`, piège de focus manuel du
+  visualiseur, `Échap` pour fermer, inertie du menu mobile, cibles tactiles ≥ 38 px.
+- SEO : métadonnées Open Graph et Twitter, `ClothingStore` + `ItemList`/`Product`
+  générés depuis le catalogue publié. **Avant mise en production**, remplacez les URL
+  relatives `og:image` / `twitter:image` par des URL absolues et ajoutez la balise
+  `canonical` du domaine réel.
+
+## Ce qui reste à fournir
+
+Voir la section « Limites et ressources nécessaires » du rapport de refonte :
+photographies multi-angles par coloris, séquences 360°, modèles 3D, et validation des
+informations produit (composition, coupe, entretien, stocks).
