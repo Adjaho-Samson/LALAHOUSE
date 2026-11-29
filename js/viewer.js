@@ -1,32 +1,35 @@
 /* ==========================================================================
-   LALAHOUSE — Visualiseur de vêtement
-   Deux modes, annoncés sans ambiguïté :
-     · séquence 360 réelle  → si la fiche contient des vues `frames360` ;
-     · rotation simulée     → rotation 3D entre photos face / dos (ou fondu
-                              si le navigateur ne gère pas la 3D).
-   Aucune rotation 3D réelle n'est annoncée lorsque seules des photos existent.
+   LALAHOUSE — Visualiseur 3D & Configurateur de commande WhatsApp
+   · Mode 3D réel (Three.js r187 local) : rotation 360° + inclinaison + zoom,
+     texturation textile procédurale, teinte dynamique par coloris, sans cadre
+     artificiel autour du vêtement.
+   · Bascule transparente vers « Photos studio » (vues Face / Dos / Profil /
+     Détail ou vraie séquence frames360) — jamais de fausse 3D CSS sur photo.
+   · Commande directe WhatsApp désactivée tant que taille et coloris ne sont
+     pas sélectionnés, avec confirmation visuelle avant/après ouverture.
    ========================================================================== */
 import { escapeHTML, formatPrice } from './catalog.js';
-import { showToast, flyCloth } from './ui.js';
-import { addItem } from './cart.js';
+import { showToast, flyCloth, openWhatsApp, buildProductWhatsAppMessage, WHATSAPP_NUMBER } from './ui.js';
 import { is3DCapable } from './three-viewer.js';
 
-export function initViewer({ catalog, onAdd }) {
+export function initViewer({ catalog, onClose }) {
   const root = document.getElementById('viewer');
   if (!root) return null;
 
   const panel = root.querySelector('.viewer-panel');
   const stage = root.querySelector('[data-viewer-stage]');
-  const turntable = root.querySelector('[data-turntable]');
-  const frontFace = root.querySelector('[data-face="front"]');
-  const backFace = root.querySelector('[data-face="back"]');
+  const photoStage = root.querySelector('[data-photo-stage]');
+  const photoImg = root.querySelector('[data-photo-img]');
   const flash = root.querySelector('[data-viewer-flash]');
   const badge = root.querySelector('[data-viewer-badge]');
   const readout = root.querySelector('[data-viewer-readout] span');
   const zoomLevel = root.querySelector('[data-zoom-level]');
   const hint = root.querySelector('[data-viewer-hint]');
+  const emptyMsg = root.querySelector('[data-viewer-empty]');
+  const modeSwitch = root.querySelector('[data-mode-switch]');
 
   const config = {
+    statusTag: root.querySelector('[data-config-status]'),
     name: root.querySelector('[data-config-name]'),
     index: root.querySelector('[data-config-index]'),
     category: root.querySelector('[data-config-category]'),
@@ -37,80 +40,97 @@ export function initViewer({ catalog, onAdd }) {
     sizes: root.querySelector('[data-sizes]'),
     sizeNote: root.querySelector('[data-size-note]'),
     specs: root.querySelector('[data-config-specs]'),
-    addPrice: root.querySelector('[data-add-price]'),
-    qty: root.querySelector('[data-qty-input]'),
-    addButton: root.querySelector('[data-add-to-cart]'),
-    colorBlock: root.querySelector('[data-block-colorways]')
+    colorBlock: root.querySelector('[data-block-colorways]'),
+    orderBtn: root.querySelector('[data-order-whatsapp]'),
+    orderLabel: root.querySelector('[data-order-label]'),
+    orderSummary: root.querySelector('[data-order-summary]'),
+    orderHint: root.querySelector('[data-order-hint]')
   };
 
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const supports3D = typeof CSS === 'undefined' ? true : Boolean(CSS.supports?.('transform-style', 'preserve-3d'));
-
-  // Couche de zoom : elle isole le scale de la rotation 3D du plateau.
-  const zoomLayer = document.createElement('div');
-  zoomLayer.className = 'viewer-zoom-layer';
-  zoomLayer.appendChild(frontFace);
-  zoomLayer.appendChild(backFace);
-  turntable.appendChild(zoomLayer);
-
-  root.classList.toggle('is-flat', !supports3D);
+  const whatsappNumber = catalog?.brand?.whatsapp || WHATSAPP_NUMBER;
 
   let product = null;
   let colorway = null;
   let size = null;
-  let quantity = 1;
-  let rotY = 0;
-  let targetRotY = 0;
   let zoom = 1;
   let currentView = 'front';
-  let detailImage = null;
+  let displayMode = 'photo'; // '3d' | 'photo' | 'sequence'
+  let frames = null;
+  let frameIndex = 0;
+  let three = null;
+  let threeLoadToken = 0;
+  let lastFocus = null;
+
+  // Geste photo / séquence 360
   let dragging = false;
   let pointerId = null;
+  let startX = 0;
   let lastX = 0;
-  let lastT = 0;
-  let velocity = 0;
-  let rafId = null;
-  let lastFocus = null;
-  let frames = null;
-  let frameIndex = -1;
-  let three = null;
-  let threeLoading = false;
 
-  /* ---------- Cycle de vie ------------------------------------------------ */
+  /* ---------- Utilitaires de disponibilité visuelle ----------------------- */
+  function imageFor(view) {
+    if (!product) return null;
+    const cImgs = colorway?.images || {};
+    if (Object.prototype.hasOwnProperty.call(cImgs, view)) {
+      return cImgs[view] || null;
+    }
+    return product.images?.[view] || null;
+  }
+
+  function anyStudioPhoto() {
+    if (!product) return null;
+    return imageFor('front') || imageFor('back') || imageFor('side') || imageFor('detail')
+      || product.images?.front || product.images?.back || null;
+  }
+
+  function hasModel3D() {
+    return Boolean(product?.model3d && is3DCapable());
+  }
+
+  /* ---------- Ouverture & fermeture --------------------------------------- */
   function open(nextProduct, sourceNode) {
     if (!nextProduct) return;
     product = nextProduct;
     colorway = product.colorways[0] || null;
     size = null;
-    quantity = 1;
-    rotY = targetRotY = 0;
     zoom = 1;
     currentView = 'front';
-    detailImage = null;
+    frames = Array.isArray(product.frames360) && product.frames360.length >= 2 ? product.frames360 : null;
 
     lastFocus = document.activeElement;
     root.classList.add('is-open', 'is-entering');
     root.setAttribute('aria-hidden', 'false');
     document.body.classList.add('viewer-open');
 
+    // Priorité au vrai modèle 3D dès qu'il est supporté ; sinon séquence 360 ou photos studio.
+    displayMode = hasModel3D() ? '3d' : frames ? 'sequence' : 'photo';
+
     renderConfig();
-    paintFaces();
-    paintSequence();
+    syncModeSwitcher();
+    paintPhotoOrSequence();
     applyZoom();
-    paintRotation();
     updateViewButtons();
-    prepare3D();
+    updateReadoutAndHint();
+    updateOrderState();
+
+    if (displayMode === '3d') {
+      prepare3D();
+    } else {
+      dispose3D();
+    }
 
     const finishOpening = () => {
       panel?.focus({ preventScroll: true });
-      window.setTimeout(() => root.classList.remove('is-entering'), 720);
+      window.setTimeout(() => root.classList.remove('is-entering'), 580);
     };
 
-    if (sourceNode && !reduceMotion) {
+    const flySrc = imageFor('front') || product.images?.front;
+    if (sourceNode && flySrc && !reduceMotion) {
       const fromRect = sourceNode.getBoundingClientRect();
       const toRect = stage.getBoundingClientRect();
       flyCloth({
-        src: colorway?.images.front || product.images.front,
+        src: flySrc,
         from: fromRect,
         to: {
           left: toRect.left + toRect.width * 0.28,
@@ -123,15 +143,15 @@ export function initViewer({ catalog, onAdd }) {
     } else {
       finishOpening();
     }
-    startLoop();
   }
 
   function close() {
+    threeLoadToken += 1;
     dispose3D();
-    root.classList.remove('is-open', 'is-entering');
+    root.classList.remove('is-open', 'is-entering', 'has-3d', 'has-sequence');
     root.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('viewer-open');
-    if (rafId) { window.cancelAnimationFrame(rafId); rafId = null; }
+    onClose?.();
     const target = lastFocus;
     if (target && typeof target.focus === 'function') {
       window.setTimeout(() => target.focus({ preventScroll: true }), 30);
@@ -144,229 +164,316 @@ export function initViewer({ catalog, onAdd }) {
   });
 
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && root.classList.contains('is-open')) { close(); return; }
-    if (!root.classList.contains('is-open')) return;
-    if (event.target.closest('input, select, textarea')) return;
-    if (event.key === 'ArrowRight') { event.preventDefault(); rotateBy(-45); }
-    if (event.key === 'ArrowLeft') { event.preventDefault(); rotateBy(45); }
-    if (event.key === '+' || event.key === '=') { event.preventDefault(); setZoom(zoom + 0.2); }
-    if (event.key === '-') { event.preventDefault(); setZoom(zoom - 0.2); }
-  });
-
-  /* ---------- Images disponible par vue ---------------------------------- */
-  // Les images de coloris sont déjà résolues par le catalogue : une vue absente
-  // reste absente (`null`) et l'interface l'annonce.
-  function imageFor(view) {
-    if (!product) return null;
-    const colorImages = colorway?.images || {};
-    if (Object.prototype.hasOwnProperty.call(colorImages, view)) return colorImages[view] || null;
-    return product.images?.[view] || null;
-  }
-
-  const hasBack = () => Boolean(product && imageFor('back'));
-
-  function paintFaces() {
-    if (!product) return;
-    const frontSrc = detailImage || imageFor('front');
-    const backSrc = imageFor('back');
-    frontFace.innerHTML = frontSrc
-      ? `<img src="${escapeHTML(frontSrc)}" alt="${escapeHTML(product.alt)}" draggable="false" decoding="async">`
-      : '';
-    backFace.innerHTML = backSrc && backSrc !== frontSrc
-      ? `<img src="${escapeHTML(backSrc)}" alt="${escapeHTML(`${product.name}, vue de dos`)}" draggable="false" decoding="async">`
-      : '';
-  }
-
-  /* ---------- Séquence 360 ------------------------------------------------ */
-  function paintSequence() {
-    frames = Array.isArray(product?.frames360) && product.frames360.length >= 2 ? product.frames360 : null;
-    root.classList.toggle('has-sequence', Boolean(frames));
-    let sequence = zoomLayer.querySelector('.viewer-sequence');
-    if (!frames) {
-      sequence?.remove();
-      frameIndex = -1;
+    if (event.key === 'Escape' && root.classList.contains('is-open')) {
+      close();
       return;
     }
-    if (!sequence) {
-      sequence = document.createElement('div');
-      sequence.className = 'viewer-sequence';
-      sequence.innerHTML = '<img alt="" draggable="false">';
-      zoomLayer.appendChild(sequence);
+    if (!root.classList.contains('is-open')) return;
+    if (event.target.closest('input, select, textarea')) return;
+
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      if (displayMode === '3d' && three) three.rotateBy(-Math.PI * 0.25);
+      else stepPhotoView(1);
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      if (displayMode === '3d' && three) three.rotateBy(Math.PI * 0.25);
+      else stepPhotoView(-1);
+    } else if (event.key === '+' || event.key === '=') {
+      event.preventDefault();
+      setZoom(zoom + 0.2);
+    } else if (event.key === '-') {
+      event.preventDefault();
+      setZoom(zoom - 0.2);
     }
-    frameIndex = -1;
-    const img = sequence.querySelector('img');
-    img.alt = `${product.name}, série de ${frames.length} vues à 360°`;
-    paintFrame(0);
-    if (badge) badge.textContent = `Rotation 360° · ${frames.length} vues photographiées`;
-    turntable.style.transform = 'none';
+  });
+
+  /* ---------- Bascule Modèle 3D ↔ Photos Studio -------------------------- */
+  function syncModeSwitcher() {
+    if (!modeSwitch) return;
+    const can3d = hasModel3D();
+    const hasPhotos = Boolean(anyStudioPhoto() || frames);
+    modeSwitch.hidden = !(can3d && hasPhotos);
+
+    modeSwitch.querySelectorAll('[data-stage-mode]').forEach((btn) => {
+      const m = btn.dataset.stageMode;
+      const active = (m === '3d' && displayMode === '3d') || (m === 'photo' && displayMode !== '3d');
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
   }
 
-  function paintFrame(next) {
-    if (!frames) return;
-    const count = frames.length;
-    const index = ((next % count) + count) % count;
-    if (index === frameIndex) return;
-    frameIndex = index;
-    const img = zoomLayer.querySelector('.viewer-sequence img');
-    if (img) img.src = frames[index];
-  }
-
-  /* ---------- Rotation ---------------------------------------------------- */
-  function paintRotation() {
-    if (!product) return;
-    const normalized = ((rotY % 360) + 360) % 360;
-
-    if (three) {
-      // Le modèle 3D tourne réellement : aucune image n'est substituée.
-    } else if (frames) {
-      paintFrame(Math.round((normalized / 360) * frames.length));
-    } else if (supports3D) {
-      const angle = hasBack() ? rotY : Math.max(-52, Math.min(52, rotY));
-      turntable.style.transform = `rotateY(${angle}deg)`;
+  modeSwitch?.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-stage-mode]');
+    if (!btn || !product) return;
+    const targetMode = btn.dataset.stageMode;
+    if (targetMode === '3d') {
+      if (!hasModel3D()) return;
+      displayMode = '3d';
+      syncModeSwitcher();
+      prepare3D();
+      updateViewButtons();
+      updateReadoutAndHint();
     } else {
-      const showBack = hasBack() && normalized > 90 && normalized < 270;
-      root.classList.toggle('show-back', showBack);
+      threeLoadToken += 1;
+      dispose3D();
+      displayMode = frames ? 'sequence' : 'photo';
+      syncModeSwitcher();
+      paintPhotoOrSequence();
+      updateViewButtons();
+      updateReadoutAndHint();
+    }
+  });
+
+  /* ---------- Rendu 3D WebGL (Three.js) ----------------------------------- */
+  async function prepare3D() {
+    const myToken = ++threeLoadToken;
+    dispose3D();
+    if (!product?.model3d || !is3DCapable()) return;
+
+    root.classList.remove('has-3d');
+    let loader = stage.querySelector('.viewer-loader');
+    if (!loader) {
+      loader = document.createElement('div');
+      loader.className = 'viewer-loader';
+      loader.setAttribute('aria-label', 'Chargement du modèle 3D');
+      stage.appendChild(loader);
     }
 
-    if (readout) readout.textContent = `${Math.round(normalized)}°`;
-    root.classList.toggle('is-flipped', hasBack() && normalized > 135 && normalized < 225);
-    if (hint) {
-      hint.textContent = three
-        ? 'Modèle 3D : glissez pour tourner · molette pour zoomer'
-        : frames
-        ? 'Glissez horizontalement pour tourner la pièce · molette pour zoomer'
-        : hasBack()
-          ? 'Glissez horizontalement pour tourner la pièce · molette pour zoomer'
-          : 'Glissez horizontalement · la vue dos n’est pas encore photographiée pour ce coloris';
+    try {
+      const { createThreeViewer } = await import('./three-viewer.js');
+      if (myToken !== threeLoadToken || !root.classList.contains('is-open') || displayMode !== '3d') return;
+
+      const host = document.createElement('div');
+      host.className = 'viewer-3d';
+      stage.appendChild(host);
+
+      three = await createThreeViewer(host, product.model3d, {
+        initialColor: colorway?.hex || null,
+        onAngleChange: (deg) => {
+          if (readout && displayMode === '3d') readout.textContent = `${deg}°`;
+        },
+        onZoomChange: (z) => {
+          zoom = z;
+          if (zoomLevel && displayMode === '3d') zoomLevel.textContent = `${Math.round(zoom * 100)} %`;
+        }
+      });
+
+      if (myToken !== threeLoadToken || !root.classList.contains('is-open') || displayMode !== '3d') {
+        three.dispose();
+        three = null;
+        return;
+      }
+
+      root.classList.add('has-3d');
+      if (emptyMsg) emptyMsg.hidden = true;
+      updateViewButtons();
+      updateReadoutAndHint();
+    } catch (error) {
+      console.warn('LalaHouse — repli vers visuel studio :', error);
+      displayMode = frames ? 'sequence' : 'photo';
+      dispose3D();
+      syncModeSwitcher();
+      paintPhotoOrSequence();
+      updateViewButtons();
+      updateReadoutAndHint();
+    } finally {
+      stage.querySelector('.viewer-loader')?.remove();
     }
   }
 
-  function startLoop() {
-    if (rafId) return;
-    const tick = () => {
-      if (!root.classList.contains('is-open')) { rafId = null; return; }
-      if (!dragging) {
-        if (Math.abs(velocity) > 0.08) {
-          targetRotY += velocity;
-          velocity *= 0.92;
-        }
-        const delta = targetRotY - rotY;
-        if (Math.abs(delta) > 0.04) {
-          rotY += delta * 0.16;
-          paintRotation();
+  function dispose3D() {
+    if (!three) {
+      stage.querySelector('.viewer-3d')?.remove();
+      stage.querySelector('.viewer-loader')?.remove();
+      root.classList.remove('has-3d');
+      return;
+    }
+    try { three.dispose(); } catch (_) { /* déjà libéré */ }
+    three = null;
+    root.classList.remove('has-3d');
+    stage.querySelector('.viewer-3d')?.remove();
+    stage.querySelector('.viewer-loader')?.remove();
+  }
+
+  /* ---------- Rendu Photo Studio / Séquence 360 --------------------------- */
+  function paintPhotoOrSequence() {
+    if (!product || !photoImg) return;
+
+    root.classList.toggle('has-sequence', displayMode === 'sequence' && Boolean(frames));
+
+    if (displayMode === 'sequence' && frames) {
+      const idx = ((frameIndex % frames.length) + frames.length) % frames.length;
+      photoImg.src = frames[idx];
+      photoImg.alt = `${product.name}, vue ${idx + 1} sur ${frames.length}`;
+      if (emptyMsg) emptyMsg.hidden = true;
+      return;
+    }
+
+    const src = imageFor(currentView) || product.images?.[currentView] || anyStudioPhoto();
+    if (!src) {
+      photoImg.removeAttribute('src');
+      if (photoStage) photoStage.hidden = true;
+      if (emptyMsg) {
+        emptyMsg.hidden = false;
+        const msgNode = emptyMsg.querySelector('p');
+        if (msgNode) {
+          msgNode.textContent = product?.model3d
+            ? (is3DCapable()
+                ? 'Ce prototype est exclusivement disponible en vue 3D interactive.'
+                : 'Ce modèle 3D nécessite WebGL pour l’affichage interactif.')
+            : 'Visuel studio non encore photographié pour cette pièce.';
         }
       }
-      rafId = window.requestAnimationFrame(tick);
-    };
-    rafId = window.requestAnimationFrame(tick);
-  }
+      return;
+    }
 
-  function rotateBy(delta) {
-    targetRotY += delta;
-    startLoop();
+    if (photoStage) photoStage.hidden = false;
+    if (emptyMsg) emptyMsg.hidden = true;
+    photoImg.alt = currentView === 'back'
+      ? `${product.name}, vue de dos`
+      : currentView === 'detail'
+        ? `${product.name}, détail matière`
+        : product.alt || product.name;
+    photoImg.src = src;
   }
 
   function setView(view) {
     if (!product) return;
-    if (view !== 'front' && !imageFor(view)) {
-      const labels = { back: 'la vue dos', side: 'la vue profil', detail: 'le détail' };
-      showToast(`Photo indisponible : ${labels[view] || 'cette vue'} n’est pas encore documentée pour cette pièce.`);
+
+    if (displayMode === '3d' && three) {
+      currentView = view;
+      three.setView(view);
+      updateViewButtons();
       return;
     }
-    currentView = view;
-    detailImage = view === 'side' || view === 'detail' ? imageFor(view) : null;
 
-    if (view === 'front' || view === 'back') {
-      targetRotY = Math.round(rotY / 360) * 360 + (view === 'back' ? 180 : 0);
-      rotY = targetRotY;
-      paintRotation();
-    } else {
-      targetRotY = rotY = Math.round(rotY / 360) * 360;
-      paintRotation();
+    const available = imageFor(view);
+    if (!available) {
+      const labels = { back: 'la vue dos', side: 'la vue profil', detail: 'le détail' };
+      showToast(`Photo studio indisponible pour ${labels[view] || 'cet angle'} sur ce coloris.`);
+      return;
     }
 
-    if (reduceMotion) {
-      paintFaces();
+    currentView = view;
+    if (reduceMotion || !flash) {
+      paintPhotoOrSequence();
     } else {
-      flash?.classList.add('is-on');
+      flash.classList.add('is-on');
       window.setTimeout(() => {
-        paintFaces();
-        flash?.classList.remove('is-on');
-      }, 200);
+        paintPhotoOrSequence();
+        flash.classList.remove('is-on');
+      }, 160);
     }
     updateViewButtons();
-    startLoop();
+    updateReadoutAndHint();
+  }
+
+  function stepPhotoView(dir) {
+    if (displayMode === 'sequence' && frames) {
+      frameIndex = ((frameIndex + dir) % frames.length + frames.length) % frames.length;
+      paintPhotoOrSequence();
+      updateReadoutAndHint();
+      return;
+    }
+    const order = ['front', 'back', 'side', 'detail'].filter((v) => Boolean(imageFor(v)));
+    if (order.length <= 1) return;
+    const idx = Math.max(0, order.indexOf(currentView));
+    const nextIdx = (idx + dir + order.length) % order.length;
+    setView(order[nextIdx]);
   }
 
   function updateViewButtons() {
     root.querySelectorAll('[data-view]').forEach((button) => {
       const view = button.dataset.view;
-      button.disabled = view !== 'front' && !imageFor(view);
+      const enabled = displayMode === '3d'
+        ? true // En 3D véritable, Face / Dos / Profil / Détail orientent la caméra librement
+        : Boolean(imageFor(view));
+      button.disabled = !enabled;
       const selected = view === currentView;
       button.setAttribute('aria-pressed', String(selected));
       button.classList.toggle('is-active', selected);
     });
   }
 
-  /* ---------- Pointeur & zoom -------------------------------------------- */
+  function updateReadoutAndHint() {
+    if (!product) return;
+
+    if (displayMode === '3d') {
+      if (badge) badge.textContent = 'Modèle 3D · Rotation 360° réelle';
+      if (hint) hint.textContent = 'Glissez librement pour inspecter sous tous les angles · molette ou pincement pour zoomer';
+      return;
+    }
+
+    if (displayMode === 'sequence' && frames) {
+      if (badge) badge.textContent = `Séquence 360° · ${frames.length} photos`;
+      if (readout) readout.textContent = `${Math.round((frameIndex / frames.length) * 360)}°`;
+      if (hint) hint.textContent = 'Glissez horizontalement pour parcourir les angles photographiés';
+      return;
+    }
+
+    const angleLabels = { front: 'Face', back: 'Dos', side: 'Profil', detail: 'Détail' };
+    const hasBack = Boolean(imageFor('back'));
+    if (badge) badge.textContent = hasBack ? 'Photos studio · Multi-vues' : 'Photo studio · Vue face';
+    if (readout) readout.textContent = angleLabels[currentView] || 'Face';
+    if (hint) {
+      hint.textContent = hasBack
+        ? 'Glissez ou utilisez Face / Dos pour changer d’angle photo'
+        : 'Vue studio unique pour ce coloris';
+    }
+  }
+
+  /* ---------- Gestes en mode photo / séquence (la 3D utilise OrbitControls) */
   stage.addEventListener('pointerdown', (event) => {
+    if (displayMode === '3d') return;
     if (event.target.closest('button, input, select, a')) return;
     dragging = true;
     pointerId = event.pointerId;
-    lastX = event.clientX;
-    lastT = performance.now();
-    velocity = 0;
-    detailImage = null;
+    startX = lastX = event.clientX;
     stage.classList.add('is-dragging');
     stage.setPointerCapture?.(event.pointerId);
-    startLoop();
   });
 
   stage.addEventListener('pointermove', (event) => {
-    if (!dragging || event.pointerId !== pointerId) return;
-    const now = performance.now();
-    const delta = event.clientX - lastX;
-    const elapsed = Math.max(1, now - lastT);
-    rotY += delta * (supports3D && !frames ? 0.75 : 0.9);
-    targetRotY = rotY;
-    velocity = (delta / elapsed) * 8;
-    lastX = event.clientX;
-    lastT = now;
-    if (three) three.setRotation((rotY * Math.PI) / 180);
-    paintRotation();
+    if (!dragging || event.pointerId !== pointerId || displayMode === '3d') return;
+    const dx = event.clientX - lastX;
+    if (displayMode === 'sequence' && frames && Math.abs(dx) > 12) {
+      stepPhotoView(dx > 0 ? 1 : -1);
+      lastX = event.clientX;
+    }
   });
 
-  const stopDrag = (event) => {
+  const endPhotoDrag = (event) => {
     if (!dragging) return;
     if (event && event.pointerId !== undefined && event.pointerId !== pointerId) return;
     dragging = false;
     stage.classList.remove('is-dragging');
     try { stage.releasePointerCapture?.(pointerId); } catch (_) { /* déjà relâché */ }
-    velocity = Math.max(-16, Math.min(16, velocity));
+    if (displayMode === 'photo' && Math.abs(event.clientX - startX) > 42) {
+      stepPhotoView(event.clientX - startX < 0 ? 1 : -1);
+    }
   };
-  stage.addEventListener('pointerup', stopDrag);
-  stage.addEventListener('pointercancel', stopDrag);
+  stage.addEventListener('pointerup', endPhotoDrag);
+  stage.addEventListener('pointercancel', endPhotoDrag);
 
   stage.addEventListener('wheel', (event) => {
-    if (Math.abs(event.deltaY) < Math.abs(event.deltaX)) {
-      // Geste horizontal : rotation au trackpad.
-      event.preventDefault();
-      rotateBy(-event.deltaX * 1.4);
-      return;
-    }
-    if (!event.ctrlKey && !event.metaKey && Math.abs(event.deltaY) < 12) return;
+    if (displayMode === '3d') return; // OrbitControls gère le zoom natif en 3D
+    if (!event.ctrlKey && !event.metaKey && Math.abs(event.deltaY) < 14) return;
     event.preventDefault();
-    setZoom(zoom + (event.deltaY > 0 ? -0.08 : 0.08));
+    setZoom(zoom + (event.deltaY > 0 ? -0.12 : 0.12));
   }, { passive: false });
 
   function setZoom(value) {
-    zoom = Math.max(1, Math.min(2.4, Math.round(value * 100) / 100));
+    zoom = Math.max(1, Math.min(2.3, Math.round(value * 100) / 100));
     applyZoom();
   }
 
   function applyZoom() {
-    zoomLayer.style.setProperty('--zoom', String(zoom));
-    three?.setZoom(zoom);
+    if (displayMode === '3d' && three) {
+      three.setZoom(zoom);
+    } else if (photoStage) {
+      photoStage.style.setProperty('--zoom', String(zoom));
+    }
     if (zoomLevel) zoomLevel.textContent = `${Math.round(zoom * 100)} %`;
   }
 
@@ -377,64 +484,24 @@ export function initViewer({ catalog, onAdd }) {
     button.addEventListener('click', () => setView(button.dataset.view));
   });
 
-  /* ---------- Modèle 3D (facultatif) ------------------------------------- */
-  async function prepare3D() {
-    dispose3D();
-    if (!product?.model3d || reduceMotion || !is3DCapable()) return;
-    threeLoading = true;
-    let loader = zoomLayer.querySelector('.viewer-loader');
-    if (!loader) {
-      loader = document.createElement('div');
-      loader.className = 'viewer-loader';
-      loader.setAttribute('aria-hidden', 'true');
-      zoomLayer.appendChild(loader);
-    }
-    try {
-      const { createThreeViewer } = await import('./three-viewer.js');
-      if (!root.classList.contains('is-open')) return;
-      const host = document.createElement('div');
-      host.className = 'viewer-3d';
-      zoomLayer.appendChild(host);
-      three = await createThreeViewer(host, product.model3d, { background: 0xefe8dc });
-      root.classList.add('has-3d');
-      if (badge) badge.textContent = 'Modèle 3D · rotation réelle';
-      paintRotation();
-    } catch (error) {
-      console.warn('LalaHouse — modèle 3D indisponible', error);
-      root.classList.remove('has-3d');
-      zoomLayer.querySelector('.viewer-3d')?.remove();
-    } finally {
-      threeLoading = false;
-      zoomLayer.querySelector('.viewer-loader')?.remove();
-    }
-  }
-
-  function dispose3D() {
-    if (!three) return;
-    try { three.dispose(); } catch (_) { /* déjà libéré */ }
-    three = null;
-    root.classList.remove('has-3d');
-    zoomLayer.querySelector('.viewer-3d')?.remove();
-  }
-
-  // La boucle du visualiseur s'arrête aussi lorsque l'onglet passe en arrière-plan.
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      if (rafId) { window.cancelAnimationFrame(rafId); rafId = null; }
-    } else if (root.classList.contains('is-open')) {
-      startLoop();
-    }
-  });
-
-  /* ---------- Configuration --------------------------------------------- */
+  /* ---------- Configurateur & Commande directe WhatsApp ------------------- */
   function renderConfig() {
     if (!product) return;
+    const isIllustrative = product.catalogType === 'illustrative';
+    const priceText = formatPrice(product.price, product.currency, product.priceLabel || 'Modèle illustratif');
+
+    if (config.statusTag) {
+      config.statusTag.textContent = isIllustrative
+        ? 'Modèle illustratif · Aperçu collection'
+        : 'Pièce boutique · Commande directe WhatsApp';
+      config.statusTag.className = `config-status-pill ${isIllustrative ? 'is-illustrative' : 'is-boutique'}`;
+    }
+
     config.name.textContent = product.name;
     config.index.textContent = `Nº ${product.sku || '—'}`;
     config.category.textContent = product.categoryLabel;
-    config.price.textContent = formatPrice(product.price, product.currency);
+    config.price.textContent = priceText;
     config.desc.textContent = product.story || product.description;
-    config.addPrice.textContent = formatPrice(product.price, product.currency);
 
     config.colorBlock.hidden = !product.colorways.length;
 
@@ -451,6 +518,7 @@ export function initViewer({ catalog, onAdd }) {
     }).join('');
 
     const specs = [
+      ['Statut', isIllustrative ? 'Modèle illustratif (aperçu)' : 'Pièce réelle en boutique'],
       ['Composition', product.composition],
       ['Coupe', product.cut],
       ['Entretien', product.care?.length ? product.care.join(' · ') : null],
@@ -462,20 +530,18 @@ export function initViewer({ catalog, onAdd }) {
       <div><dt>${escapeHTML(label)}</dt><dd class="${value ? '' : 'is-pending'}">${escapeHTML(value || 'À confirmer auprès de la boutique')}</dd></div>`).join('');
 
     config.sizeNote.textContent = product.sizes.some((entry) => entry.offered)
-      ? 'Tailles proposées par la boutique. Les tailles barrées ne sont pas proposées pour cette pièce ; la disponibilité finale est confirmée par message.'
-      : 'Les tailles ne sont pas encore renseignées pour cette pièce. Écrivez-nous : nous vous confirmons les tailles disponibles.';
-
-    if (config.qty) config.qty.value = String(quantity);
-    config.addButton.classList.remove('is-confirmed');
-    config.addButton.querySelector('.add-to-cart__label').textContent = 'Ajouter à la sélection';
+      ? 'Sélectionnez une taille disponible pour activer le bouton WhatsApp. Les tailles barrées ne sont pas proposées.'
+      : 'Tailles à confirmer directement sur WhatsApp avec la boutique.';
 
     size = null;
+
     config.swatches.querySelectorAll('[data-color]').forEach((button) => {
       button.addEventListener('click', () => {
         const next = product.colorways.find((color) => color.id === button.dataset.color);
         if (next) setColorway(next);
       });
     });
+
     config.sizes.querySelectorAll('[data-size]').forEach((button) => {
       button.addEventListener('click', () => {
         size = button.dataset.size;
@@ -484,16 +550,12 @@ export function initViewer({ catalog, onAdd }) {
           node.classList.toggle('is-active', selected);
           node.setAttribute('aria-checked', String(selected));
         });
+        updateOrderState();
       });
     });
 
     setColorwayChrome(colorway);
-    paintSequence();
-    if (badge) {
-      badge.textContent = frames
-        ? `Rotation 360° · ${frames.length} vues photographiées`
-        : hasBack() ? 'Rotation simulée · 2 vues' : 'Vue face · rotation limitée';
-    }
+    updateOrderState();
   }
 
   function setColorwayChrome(next) {
@@ -509,81 +571,102 @@ export function initViewer({ catalog, onAdd }) {
   function setColorway(next) {
     colorway = next;
     setColorwayChrome(next);
-    const apply = () => {
-      detailImage = null;
-      currentView = 'front';
-      paintFaces();
-      paintSequence();
-      updateViewButtons();
-      paintRotation();
-      if (badge) {
-        badge.textContent = frames
-          ? `Rotation 360° · ${frames.length} vues photographiées`
-          : hasBack() ? 'Rotation simulée · 2 vues' : 'Vue face · rotation limitée';
+    updateOrderState();
+
+    // Mise à jour en direct du modèle 3D dans la nuance sélectionnée
+    if (three && next.hex) {
+      three.setColor(next.hex);
+    }
+
+    if (displayMode !== '3d') {
+      const hasColorPhoto = Boolean(imageFor('front'));
+      if (!hasColorPhoto && hasModel3D()) {
+        // Ce coloris n'a pas sa propre photo studio : bascule naturelle vers le modèle 3D teinté
+        displayMode = '3d';
+        syncModeSwitcher();
+        prepare3D();
+        updateViewButtons();
+        updateReadoutAndHint();
+        showToast(`Coloris ${next.name} appliqué sur le modèle 3D interactif.`);
+        return;
       }
-    };
-    if (reduceMotion) { apply(); return; }
-    flash?.classList.add('is-on');
-    window.setTimeout(() => {
-      apply();
-      flash?.classList.remove('is-on');
-    }, 210);
+      currentView = 'front';
+      if (reduceMotion || !flash) {
+        paintPhotoOrSequence();
+      } else {
+        flash.classList.add('is-on');
+        window.setTimeout(() => {
+          paintPhotoOrSequence();
+          flash.classList.remove('is-on');
+        }, 180);
+      }
+      updateViewButtons();
+      updateReadoutAndHint();
+    }
   }
 
-  /* ---------- Quantité & sélection --------------------------------------- */
-  root.querySelector('[data-qty-increase]')?.addEventListener('click', () => {
-    quantity = Math.min(10, quantity + 1);
-    if (config.qty) config.qty.value = String(quantity);
-  });
-  root.querySelector('[data-qty-decrease]')?.addEventListener('click', () => {
-    quantity = Math.max(1, quantity - 1);
-    if (config.qty) config.qty.value = String(quantity);
-  });
-  config.qty?.addEventListener('change', () => {
-    quantity = Math.max(1, Math.min(10, Number(config.qty.value) || 1));
-    config.qty.value = String(quantity);
-  });
+  function updateOrderState() {
+    if (!product || !config.orderBtn) return;
+    const isIllustrative = product.catalogType === 'illustrative';
+    const hasOfferedSizes = product.sizes.some((s) => s.offered && (s.stock === null || s.stock === undefined || s.stock > 0));
+    const ready = Boolean(colorway || !product.colorways.length) && (Boolean(size) || !hasOfferedSizes);
 
-  function ensureSize() {
-    if (size) return true;
-    showToast('Choisissez une taille. Vous pouvez aussi nous demander conseil par message.');
-    config.sizes.querySelector('[data-size]:not([disabled])')?.focus();
-    return false;
+    config.orderBtn.disabled = !ready;
+    config.orderBtn.classList.remove('is-confirmed');
+
+    if (config.orderLabel) {
+      config.orderLabel.textContent = isIllustrative
+        ? 'Demander sur WhatsApp'
+        : 'Commander sur WhatsApp';
+    }
+
+    if (config.orderSummary) {
+      config.orderSummary.textContent = ready
+        ? `${colorway?.name || ''} · ${size || 'Taille libre'}`
+        : 'Choisir taille';
+    }
+
+    if (config.orderHint) {
+      if (!ready) {
+        config.orderHint.textContent = 'Sélectionnez une taille disponible pour activer la commande directe sur WhatsApp.';
+        config.orderHint.classList.remove('is-ready');
+      } else {
+        const pricePart = product.price
+          ? ` · ${formatPrice(product.price, product.currency)}`
+          : '';
+        config.orderHint.textContent = `Sélection prête : ${product.name} (${colorway?.name || 'coloris'}, taille ${size || 'à préciser'}${pricePart}).`;
+        config.orderHint.classList.add('is-ready');
+      }
+    }
   }
 
-  config.addButton.addEventListener('click', () => {
-    if (!product || !ensureSize()) return;
-    if (!addItem({ productId: product.id, colorId: colorway?.id, size, quantity })) {
-      showToast('Cette pièce n’est plus disponible dans le catalogue.');
+  config.orderBtn?.addEventListener('click', () => {
+    if (!product) return;
+    if (!size && product.sizes.some((s) => s.offered)) {
+      showToast('Veuillez d’abord sélectionner une taille disponible.');
+      config.sizes.querySelector('[data-size]:not([disabled])')?.focus();
       return;
     }
-    const button = config.addButton;
-    button.classList.add('is-confirmed');
-    button.querySelector('.add-to-cart__label').textContent = 'Ajouté à la sélection';
-    showToast(`${product.name} · ${colorway?.name || 'coloris'} · ${size} ajouté à la sélection.`);
 
-    const cartTarget = document.querySelector('[data-cart-open]');
-    if (cartTarget && !reduceMotion) {
-      const inner = turntable.getBoundingClientRect();
-      const toRect = cartTarget.getBoundingClientRect();
-      flyCloth({
-        src: detailImage || imageFor('front'),
-        from: { left: inner.left + inner.width * 0.25, top: inner.top + inner.height * 0.15, width: inner.width * 0.5, height: inner.height * 0.7 },
-        to: { left: toRect.left, top: toRect.top, width: toRect.width * 1.6, height: toRect.height * 1.6 },
-        duration: 620
-      });
-    }
+    const chosenSize = size || 'À confirmer';
+    const message = buildProductWhatsAppMessage({ product, colorway, size: chosenSize });
+
+    config.orderBtn.classList.add('is-confirmed');
+    if (config.orderLabel) config.orderLabel.textContent = 'Ouverture de WhatsApp…';
+
+    showToast(`Message prêt pour ${product.name} (${colorway?.name || 'coloris'} · ${chosenSize}).`);
+    openWhatsApp(message, whatsappNumber);
+
     window.setTimeout(() => {
-      button.classList.remove('is-confirmed');
-      button.querySelector('.add-to-cart__label').textContent = 'Ajouter à la sélection';
-    }, 2600);
-    onAdd?.(product, { colorway, size, quantity });
+      if (config.orderBtn) config.orderBtn.classList.remove('is-confirmed');
+      updateOrderState();
+    }, 2800);
   });
 
-  root.querySelector('[data-order-now]')?.addEventListener('click', () => {
-    if (!product || !ensureSize()) return;
-    addItem({ productId: product.id, colorId: colorway?.id, size, quantity });
-    document.querySelector('[data-cart-open]')?.click();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && three && displayMode === '3d') {
+      three.wake?.();
+    }
   });
 
   return { open, close, setView, get product() { return product; } };

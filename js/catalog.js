@@ -10,7 +10,7 @@
 import { supabase } from './config/supabase.js';
 
 const SOURCE_URL = 'data/products.json';
-const DRAFT_KEY = 'lalahouse.catalog.draft.v2';
+const DRAFT_KEY = 'lalahouse.catalog.draft.v3';
 const REMOTE_TABLE = 'store_products';
 
 /* ---------- Validation : une fiche invalide ne casse jamais le catalogue --- */
@@ -18,25 +18,25 @@ const SIZE_ORDER = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 
 const normaliseSizes = (sizes, allSizes) => {
   if (!Array.isArray(sizes) || !sizes.length) return allSizes.map((label) => ({ label, offered: false }));
-  // Accepte ["S","M"] ou [{label, offered, stock}]
   const map = new Map();
   sizes.forEach((entry) => {
     const item = typeof entry === 'string' ? { label: entry, offered: true } : entry;
-    if (item && item.label) map.set(item.label, {
-      label: String(item.label),
-      offered: Boolean(item.offered ?? true),
-      stock: Number.isFinite(item.stock) ? item.stock : null
-    });
+    if (item && item.label) {
+      map.set(item.label, {
+        label: String(item.label),
+        offered: Boolean(item.offered ?? true),
+        stock: Number.isFinite(item.stock) ? item.stock : null
+      });
+    }
   });
   return allSizes.map((label) => map.get(label) || { label, offered: false });
 };
 
-// Une clé absente hérite du visuel de la pièce ; une clé explicitement nulle
-// signifie « pas de photo pour ce coloris » et ne doit jamais emprunter la vue
-// d'un autre coloris (on n'affiche pas un dos blanc pour un t-shirt noir).
+// Une clé explicitement `null` indique « pas de photo pour ce coloris » et
+// n'emprunte jamais la photo d'un autre coloris.
 const pickImage = (images, key, fallbackImages) => {
-  if (images && images[key] !== undefined) return images[key] || null;
-  return fallbackImages?.[key] || fallbackImages?.front || null;
+  if (images && Object.prototype.hasOwnProperty.call(images, key)) return images[key] || null;
+  return fallbackImages?.[key] || null;
 };
 
 const normaliseColorway = (colorway, fallbackImages) => {
@@ -48,8 +48,8 @@ const normaliseColorway = (colorway, fallbackImages) => {
     images: {
       front: pickImage(images, 'front', fallbackImages),
       back: pickImage(images, 'back', fallbackImages),
-      side: pickImage(images, 'side', fallbackImages) || null,
-      detail: pickImage(images, 'detail', fallbackImages) || null
+      side: pickImage(images, 'side', fallbackImages),
+      detail: pickImage(images, 'detail', fallbackImages)
     }
   };
 };
@@ -58,7 +58,10 @@ export function normaliseProduct(raw, allSizes = SIZE_ORDER) {
   if (!raw || typeof raw !== 'object' || !raw.id || !raw.name) return null;
   const images = raw.images && typeof raw.images === 'object' ? raw.images : {};
   const front = images.front || raw.image || null;
-  if (!front) return null;
+  const model3d = raw.model3d || null;
+  const frames360 = Array.isArray(raw.frames360) && raw.frames360.length >= 2 ? raw.frames360 : null;
+  if (!front && !model3d && !frames360) return null;
+
   const baseImages = {
     front,
     back: images.back || null,
@@ -69,17 +72,21 @@ export function normaliseProduct(raw, allSizes = SIZE_ORDER) {
     ? raw.colorways.filter(Boolean).map((colorway) => normaliseColorway(colorway, baseImages))
     : [{ id: raw.id, name: 'Coloris proposé', hex: raw.hex || '#d8cdb9', images: baseImages }];
 
-  // `normaliseProduct` est aussi appelé par le back-office sur des données brutes.
-  const frames360 = Array.isArray(raw.frames360) && raw.frames360.length >= 2 ? raw.frames360 : null;
+  const catalogType = raw.catalogType === 'illustrative' ? 'illustrative' : 'boutique';
+  const showOnRack = raw.showOnRack === undefined ? Boolean(front) : Boolean(raw.showOnRack && front);
+  const priceNum = raw.price === null || raw.price === undefined || raw.price === '' ? null : Number(raw.price);
 
   return {
     id: String(raw.id),
     sku: String(raw.sku || ''),
+    catalogType,
+    showOnRack,
     name: String(raw.name),
     category: String(raw.category || 'autres'),
     categoryLabel: String(raw.categoryLabel || raw.category || 'Autres'),
     collection: raw.collection || null,
-    price: Number(raw.price) || 0,
+    price: Number.isFinite(priceNum) && priceNum > 0 ? priceNum : null,
+    priceLabel: raw.priceLabel ? String(raw.priceLabel) : null,
     currency: raw.currency || 'XOF',
     description: raw.description || '',
     story: raw.story || '',
@@ -94,7 +101,7 @@ export function normaliseProduct(raw, allSizes = SIZE_ORDER) {
     colorways,
     sizes: normaliseSizes(raw.sizes, allSizes),
     frames360,
-    model3d: raw.model3d || null,
+    model3d,
     rack: raw.rack === undefined ? 0 : Number(raw.rack) || 0
   };
 }
@@ -139,10 +146,20 @@ async function fetchSource() {
 
 function buildCatalog(data, origin) {
   const allSizes = Array.isArray(data.sizes) && data.sizes.length ? data.sizes : SIZE_ORDER;
-  const products = (data.products || []).map((item) => normaliseProduct(item, allSizes)).filter(Boolean);
+  const products = (data.products || [])
+    .map((item) => normaliseProduct(item, allSizes))
+    .filter(Boolean)
+    .sort((a, b) => a.rack - b.rack);
+
   return {
-    version: data.version || 1,
-    brand: data.brand || { name: 'LalaHouse', city: 'Porto-Novo', whatsapp: '2290144603910' },
+    version: data.version || 3,
+    brand: data.brand || {
+      name: 'LalaHouse',
+      city: 'Porto-Novo',
+      whatsapp: '2290144603910',
+      phone: '+229 01 44 60 39 10',
+      socials: []
+    },
     collections: Array.isArray(data.collections) ? data.collections : [],
     sizes: allSizes,
     products,
@@ -154,14 +171,8 @@ function buildCatalog(data, origin) {
 function bundledFallback() {
   const legacy = Array.isArray(window.LALAHOUSE_PRODUCTS) ? window.LALAHOUSE_PRODUCTS : [];
   return buildCatalog({
-    version: 1,
-    products: legacy.map((product) => ({
-      ...product,
-      images: { front: product.image },
-      colorways: (product.colors || []).map((name, index) => ({ name, id: `c-${index}` })),
-      sizes: product.sizes,
-      rack: 0
-    }))
+    version: 3,
+    products: legacy
   }, 'fallback');
 }
 
@@ -174,7 +185,6 @@ export async function loadCatalog({ previewDraft = previewEnabled() } = {}) {
   if (cached && !previewDraft) return cached;
 
   let catalog = null;
-  // 1. Supabase (si configuré) — la table est publique en lecture, écriture réservée à l'admin.
   if (supabase) {
     try {
       const { data, error } = await supabase
@@ -184,10 +194,9 @@ export async function loadCatalog({ previewDraft = previewEnabled() } = {}) {
         .maybeSingle();
       if (!error && data && data.payload) catalog = buildCatalog(data.payload, 'supabase');
     } catch (_) {
-      catalog = null; // On retombe silencieusement sur le fichier publié.
+      catalog = null;
     }
   }
-  // 2. Fichier JSON publié.
   if (!catalog) {
     try {
       catalog = buildCatalog(await fetchSource(), 'json');
@@ -195,7 +204,6 @@ export async function loadCatalog({ previewDraft = previewEnabled() } = {}) {
       catalog = bundledFallback();
     }
   }
-  // 3. Aperçu local du back-office (jamais appliqué aux visiteurs).
   if (previewDraft) {
     const draft = draftStorage.load();
     if (draft && Array.isArray(draft.products)) catalog = buildCatalog(draft, 'draft');
@@ -222,8 +230,11 @@ export function getCatalogSync() {
 /* ---------- Utilitaires partagés ----------------------------------------- */
 export const money = new Intl.NumberFormat('fr-FR');
 
-export const formatPrice = (value, currency = 'XOF') => {
-  const amount = money.format(Number(value) || 0);
+export const formatPrice = (value, currency = 'XOF', fallbackLabel = 'À confirmer') => {
+  if (value === null || value === undefined || Number(value) <= 0) {
+    return fallbackLabel || 'Sur demande';
+  }
+  const amount = money.format(Number(value));
   return currency === 'XOF' ? `${amount} FCFA` : `${amount} ${currency}`;
 };
 
