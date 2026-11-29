@@ -1,30 +1,34 @@
 /* ==========================================================================
    LALAHOUSE — Le portant interactif
-   Objet physique simulé : barre, montants, cintres en bois, inertie naturelle.
-   Souris, trackpad, molette horizontale, clavier et gestes tactiles.
+   Barre architecturale, cintres bois/laiton, accroche exacte au rail via
+   HOOK_RATIO, inertie normalisée au temps (dt) sur multi-échantillons,
+   mise en veille automatique du RAF pour les mobiles Android/iOS.
    ========================================================================== */
 import { escapeHTML, formatPrice } from './catalog.js';
-import { showToast } from './ui.js';
+import { pictureMarkup } from './ui.js';
 
-// Hauteur du crochet de chaque visuel, mesurée sur les photos (0 = haut de l'image).
+// Hauteur mesurée du sommet exact de chaque crochet (y / 1200 px).
 const HOOK_RATIO = {
-  'rack-tee': 0.089,
-  'rack-trousers': 0.058,
-  'rack-set': 0.079
+  'rack-tee': 0.0892,
+  'rack-trousers': 0.0567,
+  'rack-set': 0.0783,
+  'rack-shirt-men': 0.1025,
+  'rack-shirt-women': 0.0967,
+  'rack-polo': 0.0775,
+  'rack-jeans': 0.0583,
+  'rack-jacket': 0.0858
 };
 
-const BASE_TEE = HOOK_RATIO['rack-tee'];
-const DEFAULT_HOOK = 0.08;
+const DEFAULT_HOOK = 0.085;
 
 function hookFor(image) {
   if (!image) return DEFAULT_HOOK;
-  const match = image.match(/rack-(tee|trousers|set)/);
-  return match ? HOOK_RATIO[`rack-${match[1]}`] : DEFAULT_HOOK;
-}
-
-/** Le crochet des visuels est normalisé sur celui du t-shirt : la barre reste alignée. */
-function hookOffsetFor(image) {
-  return hookFor(image) - BASE_TEE;
+  const match = image.match(/assets\/images\/(rack-[a-z-]+?)(?:-noir|-neutre|-dos)?\.(?:jpe?g|png|webp|avif)$/i);
+  if (match && Object.prototype.hasOwnProperty.call(HOOK_RATIO, match[1])) {
+    return HOOK_RATIO[match[1]];
+  }
+  const prefixMatch = image.match(/(rack-(?:shirt-men|shirt-women|tee|trousers|set|polo|jeans|jacket))/i);
+  return prefixMatch && HOOK_RATIO[prefixMatch[1]] ? HOOK_RATIO[prefixMatch[1]] : DEFAULT_HOOK;
 }
 
 export function initRack({ catalog, onSelect }) {
@@ -44,7 +48,8 @@ export function initRack({ catalog, onSelect }) {
 
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  let products = [];
+  let rackProducts = [];
+  let indexProducts = [];
   let nodes = [];
   let category = 'all';
   let activeId = null;
@@ -56,39 +61,47 @@ export function initRack({ catalog, onSelect }) {
   let clothH = 294;
   let stageW = 0;
   let maxScroll = 0;
+
   let dragging = false;
   let pointerId = null;
+  let startPointerX = 0;
+  let startPointerY = 0;
   let lastPointerX = 0;
-  let lastMoveTime = 0;
-  let pressedNode = null;
+  let pointerSamples = []; // { x, t } sur ~75 ms pour vélocité tactile fiable
   let moved = 0;
+  let lockAxis = null; // 'x' | 'y' | null
+
   let rafId = null;
+  let lastRafTime = 0;
   let hasInteracted = false;
   let indexMode = false;
   let saveIndex = null;
 
   /* ---------- Mise en page ------------------------------------------------ */
-  // Ratio réel des photographies (896 × 1200). La hauteur du vêtement en découle
-  // exactement : le crochet reste donc aligné sur la barre, sans recadrage.
   const PHOTO_RATIO = 1200 / 896;
 
   function measure() {
-    stageW = stage.clientWidth;
-    const stageH = stage.clientHeight;
-    const railY = Math.round(Math.min(92, Math.max(46, stageH * 0.13)));
-    const perView = stageW < 640 ? 1.62 : stageW < 1024 ? 2.5 : 3.4;
-    const maxByHeight = (stageH - railY - 54) / PHOTO_RATIO;
-    itemW = Math.round(Math.max(132, Math.min(stageW / perView, maxByHeight, 420)));
+    stageW = stage.clientWidth || 1;
+    const stageH = stage.clientHeight || 480;
+    const railY = Math.round(Math.min(96, Math.max(56, stageH * 0.14)));
+    const perView = stageW < 640 ? 1.55 : stageW < 1024 ? 2.45 : 3.5;
+    const maxByHeight = (stageH - railY - 46) / PHOTO_RATIO;
+    itemW = Math.round(Math.max(138, Math.min(stageW / perView, maxByHeight, 390)));
     clothH = Math.round(itemW * PHOTO_RATIO);
-    step = Math.round(itemW * 1.1);
-    const totalWidth = products.length * step + stageW * 0.4;
-    maxScroll = Math.max(0, totalWidth - stageW - stageW * 0.18);
+    step = Math.round(itemW * 1.12);
+    const leftPad = Math.round(stageW * 0.12);
+    const totalWidth = rackProducts.length * step + leftPad + stageW * 0.18;
+    maxScroll = Math.max(0, totalWidth - stageW);
+
     stage.style.setProperty('--rack-item', `${itemW}px`);
     stage.style.setProperty('--cloth-h', `${clothH}px`);
     stage.style.setProperty('--rail-y', `${railY}px`);
     nodes.forEach((node) => { node.style.width = `${itemW}px`; });
     clampTarget();
-    if (!dragging) { x = targetX; render(true); }
+    if (!dragging) {
+      x = targetX;
+      render(true);
+    }
   }
 
   function clampTarget() {
@@ -97,19 +110,21 @@ export function initRack({ catalog, onSelect }) {
 
   /* ---------- Rendu ------------------------------------------------------- */
   function render(immediate = false) {
-    if (immediate) track.style.transform = `translate3d(${Math.round(x)}px,0,0)`;
-    else track.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`;
+    track.style.transform = immediate
+      ? `translate3d(${Math.round(x)}px,0,0)`
+      : `translate3d(${x.toFixed(1)}px,0,0)`;
   }
 
   function paintPositions() {
+    const leftPad = Math.round(stageW * 0.12);
     nodes.forEach((node, index) => {
-      node.style.setProperty('--x', `${Math.round(index * step + stageW * 0.16)}px`);
+      node.style.setProperty('--x', `${Math.round(index * step + leftPad)}px`);
     });
   }
 
   function updateChrome() {
     if (!nodes.length) {
-      if (status) status.textContent = 'Aucune pièce dans cette famille';
+      if (status) status.textContent = 'Aucune pièce suspendue dans cette famille';
       if (caption) caption.textContent = '';
       if (progress) progress.style.transform = 'scaleX(0)';
       if (prev) prev.disabled = true;
@@ -117,19 +132,22 @@ export function initRack({ catalog, onSelect }) {
       return;
     }
     if (status) {
-      status.textContent = `${products.length} pièce${products.length > 1 ? 's' : ''} sur le portant`;
+      status.textContent = `${rackProducts.length} pièce${rackProducts.length > 1 ? 's' : ''} sur le portant`;
     }
-    const ratio = maxScroll > 0 ? Math.min(1, Math.max(0, -x / maxScroll)) : 0;
-    if (progress) {
-      progress.style.transform = `translateX(${ratio * (progress.parentElement.clientWidth * (1 - 0.28))}px)`;
+    if (progress && progress.parentElement) {
+      const ratio = maxScroll > 0 ? Math.min(1, Math.max(0, -x / maxScroll)) : 0;
+      const trackWidth = progress.parentElement.clientWidth || 120;
+      progress.style.transform = `translateX(${ratio * (trackWidth * 0.72)}px)`;
     }
     if (prev) prev.disabled = x >= -4;
     if (next) next.disabled = x <= -maxScroll + 4;
 
-    const active = products.find((product) => product.id === activeId) || products[0];
+    const active = rackProducts.find((product) => product.id === activeId) || rackProducts[0];
     if (caption && active) {
       const color = active.colorways[0];
-      caption.textContent = `${active.name} — ${formatPrice(active.price, active.currency)} · ${color ? color.name : 'coloris à préciser'} · Nº ${active.sku || '—'}`;
+      const priceStr = formatPrice(active.price, active.currency, active.priceLabel || 'Modèle illustratif');
+      const kind = active.catalogType === 'illustrative' ? 'Modèle illustratif' : 'Pièce boutique';
+      caption.textContent = `${active.name} — ${priceStr} · ${color ? color.name : 'coloris'} · Nº ${active.sku || '—'} (${kind})`;
     }
     nodes.forEach((node) => {
       const isActive = node.dataset.productId === active?.id;
@@ -137,62 +155,88 @@ export function initRack({ catalog, onSelect }) {
     });
   }
 
-  /* ---------- Boucle inertielle ------------------------------------------ */
-  const FRICTION = 0.9;
-  const MIN_VELOCITY = 0.06;
+  /* ---------- Boucle inertielle (normalisée dt + sommeil auto) ------------ */
+  const BASE_FRICTION = 0.92;
+  const MIN_VELOCITY = 0.05;
 
-  function loop() {
+  function loop(now) {
+    if (!lastRafTime) lastRafTime = now;
+    const dt = Math.min(48, Math.max(4, now - lastRafTime));
+    lastRafTime = now;
+    const frameScale = dt / 16.6667;
+
+    let moving = false;
+
     if (!dragging) {
       if (Math.abs(velocity) > MIN_VELOCITY) {
-        targetX += velocity;
-        velocity *= FRICTION;
+        targetX += velocity * frameScale;
+        velocity *= Math.pow(BASE_FRICTION, frameScale);
         clampTarget();
+        moving = true;
       } else {
         velocity = 0;
       }
-      // Retour élastique si l'on a dépassé les extrémités.
+
       if (targetX > 0) { targetX = 0; velocity = 0; }
       if (targetX < -maxScroll) { targetX = -maxScroll; velocity = 0; }
+
       const delta = targetX - x;
-      if (Math.abs(delta) > 0.15) {
-        x += delta * 0.14;
+      if (Math.abs(delta) > 0.12) {
+        const alpha = 1 - Math.pow(0.84, frameScale);
+        x += delta * alpha;
         render();
+        moving = true;
       } else if (x !== targetX) {
         x = targetX;
-        render();
+        render(true);
       }
+    } else {
+      moving = true;
     }
+
     updateChromeSoft();
-    rafId = window.requestAnimationFrame(loop);
+
+    if (moving) {
+      rafId = window.requestAnimationFrame(loop);
+    } else {
+      rafId = null;
+      lastRafTime = 0;
+    }
+  }
+
+  function ensureLoop() {
+    if (rafId === null && !indexMode) {
+      lastRafTime = 0;
+      rafId = window.requestAnimationFrame(loop);
+    }
   }
 
   function restartRig() {
-    if (rafId !== null) { window.cancelAnimationFrame(rafId); rafId = null; }
+    if (rafId !== null) {
+      window.cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    lastRafTime = 0;
     ensureLoop();
   }
 
-  // Mise à jour légère pendant le défilement (progression, flèches).
   let chromeTick = 0;
   function updateChromeSoft() {
     chromeTick += 1;
-    if (chromeTick % 6 !== 0) return;
-    if (progress && maxScroll > 0) {
-      const width = progress.parentElement.clientWidth;
+    if (chromeTick % 4 !== 0 && Math.abs(velocity) > MIN_VELOCITY) return;
+    if (progress && maxScroll > 0 && progress.parentElement) {
+      const width = progress.parentElement.clientWidth || 120;
       const ratio = Math.min(1, Math.max(0, -x / maxScroll));
       progress.style.transform = `translateX(${ratio * (width * 0.72)}px)`;
     }
     if (prev) prev.disabled = x >= -4;
     if (next) next.disabled = x <= -maxScroll + 4;
-    if (!dragging && Math.abs(Math.abs(velocity) - 0) < 0.5 && saveIndex !== null && Math.abs(targetX - x) < 1) {
+    if (!dragging && velocity === 0 && saveIndex !== null && Math.abs(targetX - x) < 1) {
       try {
-        window.sessionStorage.setItem('lalahouse.rack.index', String(products[saveIndex]?.id || ''));
+        window.sessionStorage.setItem('lalahouse.rack.index', String(rackProducts[saveIndex]?.id || ''));
       } catch (_) { /* stockage indisponible */ }
       saveIndex = null;
     }
-  }
-
-  function ensureLoop() {
-    if (rafId === null) rafId = window.requestAnimationFrame(loop);
   }
 
   /* ---------- Défilement ------------------------------------------------ */
@@ -200,13 +244,18 @@ export function initRack({ catalog, onSelect }) {
     markInteraction();
     velocity = 0;
     targetX = Math.max(-maxScroll, Math.min(0, targetX + amount));
+    ensureLoop();
   }
 
   function snapTo(index) {
-    targetX = Math.max(-maxScroll, Math.min(0, -(index * step - stageW * 0.18)));
-    activeId = products[index]?.id || activeId;
-    saveIndex = index;
+    if (!rackProducts.length) return;
+    const clamped = Math.max(0, Math.min(rackProducts.length - 1, index));
+    const leftPad = Math.round(stageW * 0.12);
+    targetX = Math.max(-maxScroll, Math.min(0, -(clamped * step + leftPad - stageW * 0.16)));
+    activeId = rackProducts[clamped]?.id || activeId;
+    saveIndex = clamped;
     updateChrome();
+    ensureLoop();
   }
 
   function markInteraction() {
@@ -216,18 +265,20 @@ export function initRack({ catalog, onSelect }) {
     hint?.classList.add('is-hidden');
   }
 
-  /* ---------- Pointeur --------------------------------------------------- */
+  /* ---------- Pointeur & tactile optimisés ------------------------------ */
   function onPointerDown(event) {
     if (indexMode) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     dragging = true;
     pointerId = event.pointerId;
-    lastPointerX = event.clientX;
-    lastMoveTime = performance.now();
+    startPointerX = lastPointerX = event.clientX;
+    startPointerY = event.clientY;
+    lockAxis = null;
+    const now = performance.now();
+    pointerSamples = [{ x: event.clientX, t: now }];
     velocity = 0;
     targetX = x;
     moved = 0;
-    pressedNode = event.target.closest('.rack-garment');
     stage.classList.add('is-dragging');
     stage.setPointerCapture?.(event.pointerId);
     markInteraction();
@@ -236,18 +287,32 @@ export function initRack({ catalog, onSelect }) {
 
   function onPointerMove(event) {
     if (!dragging || event.pointerId !== pointerId) return;
+    const dxTotal = event.clientX - startPointerX;
+    const dyTotal = event.clientY - startPointerY;
+
+    if (!lockAxis && (Math.abs(dxTotal) > 6 || Math.abs(dyTotal) > 6)) {
+      lockAxis = Math.abs(dxTotal) >= Math.abs(dyTotal) ? 'x' : 'y';
+      if (lockAxis === 'y' && event.pointerType === 'touch') {
+        // Laisse le défilement vertical naturel de la page sur mobile
+        endDrag(event);
+        return;
+      }
+    }
+
     const now = performance.now();
     const delta = event.clientX - lastPointerX;
-    const elapsed = Math.max(1, now - lastMoveTime);
     moved += Math.abs(delta);
     x += delta;
-    // Résistance au-delà des extrémités.
-    if (x > 0) x *= 0.7;
-    if (x < -maxScroll) x = -maxScroll + (x + maxScroll) * 0.7;
+    if (x > 0) x *= 0.65;
+    if (x < -maxScroll) x = -maxScroll + (x + maxScroll) * 0.65;
     targetX = x;
-    velocity = (delta / elapsed) * 16;
     lastPointerX = event.clientX;
-    lastMoveTime = now;
+
+    pointerSamples.push({ x: event.clientX, t: now });
+    const cutoff = now - 75;
+    while (pointerSamples.length > 2 && pointerSamples[0].t < cutoff) {
+      pointerSamples.shift();
+    }
     render();
   }
 
@@ -257,36 +322,52 @@ export function initRack({ catalog, onSelect }) {
     dragging = false;
     stage.classList.remove('is-dragging');
     try { stage.releasePointerCapture?.(pointerId); } catch (_) { /* déjà relâché */ }
-    velocity = Math.max(-38, Math.min(38, velocity));
+
+    const now = performance.now();
+    const recent = pointerSamples.filter((s) => now - s.t <= 90);
+    if (recent.length >= 2) {
+      const first = recent[0];
+      const last = recent[recent.length - 1];
+      const elapsed = Math.max(8, last.t - first.t);
+      const rawV = ((last.x - first.x) / elapsed) * 16.6667;
+      velocity = Math.max(-42, Math.min(42, rawV));
+    } else {
+      velocity = 0;
+    }
+
+    if (x > 0) { x = targetX = 0; velocity = 0; }
+    if (x < -maxScroll) { x = targetX = -maxScroll; velocity = 0; }
+    ensureLoop();
   }
 
   stage.addEventListener('pointerdown', onPointerDown);
   stage.addEventListener('pointermove', onPointerMove);
   stage.addEventListener('pointerup', endDrag);
   stage.addEventListener('pointercancel', endDrag);
-  stage.addEventListener('pointerleave', (event) => { if (dragging && !stage.hasPointerCapture?.(pointerId)) endDrag(event); });
+  stage.addEventListener('pointerleave', (event) => {
+    if (dragging && !stage.hasPointerCapture?.(pointerId)) endDrag(event);
+  });
 
   stage.addEventListener('wheel', (event) => {
     if (indexMode) return;
     const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY);
-    if (!horizontal) return; // le défilement vertical de la page reste prioritaire
+    if (!horizontal) return;
     event.preventDefault();
     markInteraction();
-    scrollBy(-event.deltaX);
+    scrollBy(-event.deltaX * 1.15);
   }, { passive: false });
 
   stage.addEventListener('keydown', (event) => {
-    if (indexMode) return;
+    if (indexMode || !rackProducts.length) return;
     const currentIndex = Math.max(0, nodes.findIndex((node) => node.dataset.productId === activeId));
-    if (event.key === 'ArrowRight') { event.preventDefault(); markInteraction(); snapTo(Math.min(products.length - 1, currentIndex + 1)); focusNode(currentIndex + 1); }
-    if (event.key === 'ArrowLeft') { event.preventDefault(); markInteraction(); snapTo(Math.max(0, currentIndex - 1)); focusNode(currentIndex - 1); }
+    if (event.key === 'ArrowRight') { event.preventDefault(); markInteraction(); snapTo(Math.min(rackProducts.length - 1, currentIndex + 1)); focusNode(Math.min(rackProducts.length - 1, currentIndex + 1)); }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); markInteraction(); snapTo(Math.max(0, currentIndex - 1)); focusNode(Math.max(0, currentIndex - 1)); }
     if (event.key === 'Home') { event.preventDefault(); snapTo(0); focusNode(0); }
-    if (event.key === 'End') { event.preventDefault(); snapTo(products.length - 1); focusNode(products.length - 1); }
+    if (event.key === 'End') { event.preventDefault(); snapTo(rackProducts.length - 1); focusNode(rackProducts.length - 1); }
   });
 
   function focusNode(index) {
-    const node = nodes[index];
-    if (node) node.focus({ preventScroll: true });
+    nodes[index]?.focus({ preventScroll: true });
   }
 
   prev?.addEventListener('click', () => {
@@ -295,7 +376,7 @@ export function initRack({ catalog, onSelect }) {
   });
   next?.addEventListener('click', () => {
     const currentIndex = Math.max(0, nodes.findIndex((node) => node.dataset.productId === activeId));
-    snapTo(Math.min(products.length - 1, currentIndex + 1));
+    snapTo(Math.min(rackProducts.length - 1, currentIndex + 1));
   });
 
   /* ---------- Sélection d'une pièce ------------------------------------- */
@@ -304,49 +385,94 @@ export function initRack({ catalog, onSelect }) {
     updateChrome();
     const index = nodes.indexOf(node);
     if (index >= 0) snapToKeepFocus(index);
-    const product = products.find((item) => item.id === activeId);
-    if (product && onSelect) onSelect(product, node);
+    const product = rackProducts.find((item) => item.id === activeId);
+    if (product && onSelect) {
+      stage.classList.add('is-leaving');
+      node.classList.add('is-source');
+      onSelect(product, node);
+    }
+  }
+
+  function clearLeaving() {
+    stage.classList.remove('is-leaving');
+    nodes.forEach((n) => n.classList.remove('is-source'));
   }
 
   function snapToKeepFocus(index) {
-    targetX = Math.max(-maxScroll, Math.min(0, -(index * step - stageW * 0.18)));
+    const leftPad = Math.round(stageW * 0.12);
+    targetX = Math.max(-maxScroll, Math.min(0, -(index * step + leftPad - stageW * 0.16)));
+    ensureLoop();
   }
 
   track.addEventListener('click', (event) => {
     const node = event.target.closest('.rack-garment');
     if (!node || indexMode) return;
-    if (moved > 8) { moved = 0; return; } // un glissement n'ouvre pas la pièce
+    if (moved > 10) { moved = 0; return; }
     activate(node);
   });
 
-  /* ---------- Construction --------------------------------------------- */
-  function garmentMarkup(product) {
+  /* ---------- Construction DOM ------------------------------------------ */
+  function garmentMarkup(product, index) {
     const color = product.colorways[0] || null;
     const image = color?.images?.front || product.images.front;
-    const hook = hookOffsetFor(image);
+    const hook = hookFor(image);
+    const isIllustrative = product.catalogType === 'illustrative';
+    const priceStr = formatPrice(product.price, product.currency, product.priceLabel || 'Modèle illustratif');
+
     return `<button class="rack-garment" type="button" data-product-id="${escapeHTML(product.id)}"
-        style="--hook:${hook.toFixed(3)}"
-        aria-label="Examiner ${escapeHTML(product.name)}, ${escapeHTML(formatPrice(product.price, product.currency))}">
+        style="--hook:${hook.toFixed(4)};--stagger:${index}"
+        aria-label="Examiner ${escapeHTML(product.name)}, ${escapeHTML(priceStr)}">
+      <span class="rack-garment__hook" aria-hidden="true">
+        <svg viewBox="0 0 24 14" width="24" height="14" focusable="false"><path d="M5 10c0-4.2 3.1-7.5 7-7.5s7 3.3 7 7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="11.5" r="2" fill="currentColor"/></svg>
+      </span>
       <span class="rack-garment__cloth">
-        <img src="${escapeHTML(image)}" alt="" width="896" height="1200" loading="lazy" decoding="async" draggable="false">
+        ${pictureMarkup(image, {
+          alt: '',
+          width: 896,
+          height: 1200,
+          sizes: '(max-width: 720px) 62vw, 320px',
+          loading: index < 4 ? 'eager' : 'lazy',
+          draggable: false,
+          useSmall: true
+        })}
       </span>
       <span class="rack-garment__tag" aria-hidden="true">
-        <span>Nº ${escapeHTML(product.sku || '—')}</span>
+        <span class="rack-garment__sku">Nº ${escapeHTML(product.sku || '—')}${isIllustrative ? ' · Illustratif' : ' · Boutique'}</span>
         <b>${escapeHTML(product.name)}</b>
-        <i>${escapeHTML(formatPrice(product.price, product.currency))}</i>
+        <i>${escapeHTML(priceStr)}</i>
       </span>
     </button>`;
   }
 
   function cardMarkup(product) {
     const color = product.colorways[0] || null;
-    const image = product.images.front || color?.images?.front;
-    const small = image.replace(/\.(jpg|jpeg|png)$/i, '-560.$1');
-    return `<article class="creation-card reveal" data-product-id="${escapeHTML(product.id)}">
+    const image = product.images.front || color?.images?.front || null;
+    const isIllustrative = product.catalogType === 'illustrative';
+    const priceStr = formatPrice(product.price, product.currency, product.priceLabel || 'Aperçu 3D');
+
+    const mediaInner = image
+      ? pictureMarkup(image, {
+          alt: product.alt,
+          width: 896,
+          height: 1200,
+          sizes: '(max-width: 720px) 92vw, (max-width: 900px) 45vw, 400px',
+          loading: 'lazy',
+          useSmall: true
+        })
+      : `<div class="creation-3d-placeholder">
+          <span class="creation-3d-icon" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="42" height="42"><circle cx="24" cy="24" r="18" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="4 3"/><path d="M14 24c4-7 16-7 20 0-4 7-16 7-20 0Z" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="24" cy="24" r="3" fill="currentColor"/></svg>
+          </span>
+          <strong>Modèle 3D interactif</strong>
+          <span>Rotation 360° temps réel</span>
+        </div>`;
+
+    return `<article class="creation-card reveal ${isIllustrative ? 'is-illustrative' : 'is-boutique'}" data-product-id="${escapeHTML(product.id)}">
       <button class="creation-image" type="button" data-open-product="${escapeHTML(product.id)}" aria-label="Examiner ${escapeHTML(product.name)}">
-        <img src="${escapeHTML(image)}" srcset="${escapeHTML(small)} 560w, ${escapeHTML(image)} 896w" sizes="(max-width: 720px) 92vw, (max-width: 900px) 45vw, 400px" alt="${escapeHTML(product.alt)}" width="896" height="1200" loading="lazy" decoding="async">
+        ${mediaInner}
         <span class="category-label">${escapeHTML(product.categoryLabel)}</span>
-        <span class="creation-zoom" aria-hidden="true">Examiner <b>↗</b></span>
+        <span class="kind-pill ${isIllustrative ? 'is-illus' : 'is-real'}">${isIllustrative ? 'Modèle illustratif' : 'Pièce boutique'}</span>
+        <span class="creation-zoom" aria-hidden="true">${product.model3d ? 'Explorer en 3D' : 'Examiner'} <b>↗</b></span>
       </button>
       <div class="creation-info">
         <div class="creation-top">
@@ -356,74 +482,85 @@ export function initRack({ catalog, onSelect }) {
         <h3>${escapeHTML(product.name)}</h3>
         <p>${escapeHTML(product.description)}</p>
         <div class="creation-actions">
-          <p class="price-note"><span>Prix</span><strong>${escapeHTML(formatPrice(product.price, product.currency))}</strong></p>
-          <button class="order-btn" type="button" data-open-product="${escapeHTML(product.id)}">Examiner <span aria-hidden="true">↗</span></button>
+          <p class="price-note"><span>${isIllustrative ? 'Statut' : 'Prix'}</span><strong>${escapeHTML(priceStr)}</strong></p>
+          <button class="order-btn" type="button" data-open-product="${escapeHTML(product.id)}">${product.model3d ? 'Voir en 3D' : 'Examiner'} <span aria-hidden="true">↗</span></button>
         </div>
       </div>
     </article>`;
   }
 
   function renderRack() {
-    if (!products.length) {
-      track.innerHTML = `<div class="empty-state" style="position:absolute;inset:auto 24px 24px;border:1px solid var(--border-default);">
+    if (!rackProducts.length) {
+      track.innerHTML = `<div class="empty-state" style="position:absolute;inset:auto 24px 24px;">
         <span class="empty-mark" aria-hidden="true">—</span>
-        <h3>Rien sur ce portant</h3>
-        <p>Cette famille n’a pas encore de pièce publiée. Écrivez-nous : nous vous envoyons la sélection du moment.</p>
-        <a class="reset-filters" href="#" data-whatsapp="general">Écrire sur WhatsApp</a>
+        <h3>${indexProducts.length ? 'Pièces disponibles en aperçu 3D' : 'Rien sur ce portant'}</h3>
+        <p>${indexProducts.length ? 'Cette famille regroupe nos prototypes 3D sans visuel cintre. Ouvrez la vue index pour les manipuler en 3D.' : 'Cette famille n’a pas encore de pièce publiée.'}</p>
+        ${indexProducts.length ? '<button class="reset-filters" type="button" data-force-index>Explorer les modèles 3D</button>' : '<a class="reset-filters" href="#" data-whatsapp="general">Écrire sur WhatsApp</a>'}
       </div>`;
+      track.querySelector('[data-force-index]')?.addEventListener('click', () => setIndexMode(true));
       nodes = [];
       updateChrome();
       return;
     }
-    track.innerHTML = products.map(garmentMarkup).join('');
+
+    track.innerHTML = rackProducts.map(garmentMarkup).join('');
     nodes = [...track.querySelectorAll('.rack-garment')];
-    activeId = products[0].id;
-    x = targetX = stageW * 0.16 > 0 ? 0 : 0;
+    activeId = rackProducts[0].id;
+    x = targetX = 0;
     measure();
     paintPositions();
     render(true);
-    // Préchargement des pièces voisines pour un glissement sans à-coup.
-    nodes.slice(0, 4).forEach((node) => {
-      const img = node.querySelector('img');
-      if (img) img.loading = 'eager';
-    });
     restorePosition();
     updateChrome();
+    ensureLoop();
   }
 
-  // On revient là où le visiteur avait laissé le portant (même onglet).
   function restorePosition() {
     try {
       const saved = window.sessionStorage.getItem('lalahouse.rack.index');
-      const index = products.findIndex((product) => product.id === saved);
+      const index = rackProducts.findIndex((product) => product.id === saved);
       if (index > 0) {
-        activeId = products[index].id;
-        x = targetX = Math.max(-maxScroll, Math.min(0, -(index * step - stageW * 0.18)));
+        activeId = rackProducts[index].id;
+        const leftPad = Math.round(stageW * 0.12);
+        x = targetX = Math.max(-maxScroll, Math.min(0, -(index * step + leftPad - stageW * 0.16)));
+        render(true);
       }
     } catch (_) { /* stockage indisponible */ }
   }
 
   function renderIndex() {
     if (!grid) return;
-    if (!products.length) {
-      grid.innerHTML = `<div class="empty-state"><span class="empty-mark" aria-hidden="true">—</span><h3>Aucune pièce publiée</h3><p>Le vestiaire de cette famille est vide pour le moment.</p><a class="reset-filters" href="#" data-whatsapp="general">Demander la sélection</a></div>`;
+    if (!indexProducts.length) {
+      grid.innerHTML = `<div class="empty-state"><span class="empty-mark" aria-hidden="true">—</span><h3>Aucune pièce dans cette sélection</h3><p>Explorez toute la collection ou contactez-nous sur WhatsApp.</p><a class="reset-filters" href="#" data-whatsapp="general">Demander la sélection</a></div>`;
       return;
     }
-    grid.innerHTML = products.map(cardMarkup).join('');
+    grid.innerHTML = indexProducts.map(cardMarkup).join('');
   }
 
   /* ---------- Filtres --------------------------------------------------- */
+  function matchesFilter(product, filter) {
+    if (filter === 'all') return true;
+    if (filter === 'boutique') return product.catalogType === 'boutique';
+    if (filter === 'illustrative') return product.catalogType === 'illustrative';
+    return product.category === filter;
+  }
+
   function setCategory(nextCategory) {
     category = nextCategory;
-    products = category === 'all' ? catalog.products : catalog.products.filter((product) => product.category === category);
+    indexProducts = catalog.products.filter((p) => matchesFilter(p, category));
+    rackProducts = indexProducts.filter((p) => p.showOnRack && (p.images.front || p.colorways[0]?.images?.front));
+
     document.querySelectorAll('.filter-button').forEach((button) => {
       const selected = button.dataset.filter === category;
       button.classList.toggle('is-active', selected);
       button.setAttribute('aria-pressed', String(selected));
     });
+
     renderRack();
-    if (indexMode) renderIndex();
-    restartRig();
+    if (indexMode) {
+      renderIndex();
+      document.dispatchEvent(new CustomEvent('lalahouse:index-rendered'));
+    }
   }
 
   function setIndexMode(next) {
@@ -433,17 +570,24 @@ export function initRack({ catalog, onSelect }) {
       dragging = false;
       velocity = 0;
       stage.classList.remove('is-dragging');
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
     }
-    const controls = document.querySelector('[data-rack-controls]');
     const footer = document.querySelector('.rack-foot');
     if (shell) shell.hidden = next;
-    if (controls) controls.hidden = next;
     if (footer) footer.hidden = next;
     viewToggle?.setAttribute('aria-pressed', String(next));
-    if (viewToggle) viewToggle.textContent = next ? 'Revenir au portant' : 'Voir en index';
+    if (viewToggle) viewToggle.textContent = next ? 'Revenir au portant' : 'Tout voir (index & 3D)';
     if (next) {
       renderIndex();
-      window.dispatchEvent(new CustomEvent('lalahouse:index-rendered'));
+      document.dispatchEvent(new CustomEvent('lalahouse:index-rendered'));
+    } else {
+      measure();
+      paintPositions();
+      render(true);
+      ensureLoop();
     }
   }
 
@@ -457,10 +601,10 @@ export function initRack({ catalog, onSelect }) {
     if (!event.detail?.id) return;
     const product = catalog.products.find((item) => item.id === event.detail.id);
     if (!product) return;
-    if (category !== 'all' && product.category !== category) setCategory('all');
+    if (category !== 'all' && !matchesFilter(product, category)) setCategory('all');
     activeId = product.id;
     updateChrome();
-    const index = products.findIndex((item) => item.id === product.id);
+    const index = rackProducts.findIndex((item) => item.id === product.id);
     if (index >= 0) snapTo(index);
   });
 
@@ -472,25 +616,22 @@ export function initRack({ catalog, onSelect }) {
       measure();
       paintPositions();
       render(true);
-    }, 140);
+    }, 120);
   });
 
   setCategory('all');
-  restartRig();
 
-  // Premier rendu : si la scène n'a pas encore de largeur (polices, mise en page),
-  // on remesure sur quelques images avant de figer la géométrie.
   let bootstrapFrames = 0;
   const bootstrap = () => {
     bootstrapFrames += 1;
-    const valid = stage.clientWidth > 0;
-    if (valid) {
+    if (stage.clientWidth > 0) {
       measure();
       paintPositions();
       render(true);
       updateChrome();
+    } else if (bootstrapFrames < 36) {
+      window.requestAnimationFrame(bootstrap);
     }
-    if (!valid && bootstrapFrames < 40) window.requestAnimationFrame(bootstrap);
   };
   window.requestAnimationFrame(bootstrap);
   window.addEventListener('load', () => {
@@ -501,14 +642,13 @@ export function initRack({ catalog, onSelect }) {
   });
 
   if (hint && !reduceMotion) {
-    window.setTimeout(() => hint.classList.add('is-hidden'), 9000);
+    window.setTimeout(() => hint.classList.add('is-hidden'), 8500);
   }
 
-  // Rien ne tourne en arrière-plan : on suspend la boucle quand l'onglet est masqué.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       if (rafId !== null) { window.cancelAnimationFrame(rafId); rafId = null; }
-    } else {
+    } else if (!indexMode) {
       ensureLoop();
     }
   });
@@ -516,7 +656,8 @@ export function initRack({ catalog, onSelect }) {
   return {
     setCategory,
     setIndexMode,
-    get activeProduct() { return products.find((product) => product.id === activeId) || products[0] || null; },
+    clearLeaving,
+    get activeProduct() { return rackProducts.find((product) => product.id === activeId) || rackProducts[0] || null; },
     stage
   };
 }

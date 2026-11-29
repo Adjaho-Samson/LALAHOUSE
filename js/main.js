@@ -1,15 +1,21 @@
 /* ==========================================================================
-   LALAHOUSE — Entrée du site
-   Charge le catalogue, monte le portant, le visualiseur, le panier, puis les
-   interactions éditoriales. Aucun état n'est simulé : si une donnée manque,
-   l'interface l'indique et propose WhatsApp.
+   LALAHOUSE — Entrée du showroom
+   Charge le catalogue, monte le portant interactif, le visualiseur 3D et
+   le configurateur de commande directe WhatsApp (sans panier ni paiement).
    ========================================================================== */
-import { loadCatalog } from './catalog.js';
+import { loadCatalog, escapeHTML } from './catalog.js';
 import { initRack } from './rack.js';
 import { initViewer } from './viewer.js';
-import { initCart, initCartUI, onCartChange, cartCount } from './cart.js';
-import { openWhatsApp, messages, showToast, watchBrokenImages } from './ui.js';
-import { revealOnScroll, scrollTriggerRefresh, hasGSAP, prefersReducedMotion, gsapLib, ScrollTriggerLib } from './lib/motion.js';
+import { openWhatsApp, messages, showToast, watchBrokenImages, pictureMarkup, WHATSAPP_NUMBER } from './ui.js';
+import {
+  revealOnScroll,
+  scrollTriggerRefresh,
+  animateRackEntrance,
+  hasGSAP,
+  prefersReducedMotion,
+  gsapLib,
+  ScrollTriggerLib
+} from './lib/motion.js';
 
 const menuToggle = document.querySelector('.menu-toggle');
 const nav = document.getElementById('primary-nav');
@@ -73,14 +79,58 @@ const markActive = () => {
 };
 window.addEventListener('scroll', markActive, { passive: true });
 
+/* ---------- Rendu des capsules 3D (hors portant) ------------------------ */
+function renderCapsules3D(catalog) {
+  const host = document.querySelector('[data-capsules-grid]');
+  if (!host) return;
+  const capsules = catalog.products.filter((p) => !p.showOnRack && p.model3d);
+  if (!capsules.length) {
+    host.closest('[data-capsules-wrap]')?.setAttribute('hidden', '');
+    return;
+  }
+  host.innerHTML = capsules.map((product) => {
+    const poster = product.images?.front;
+    const visual = poster
+      ? pictureMarkup(poster, {
+          alt: product.alt,
+          width: 928,
+          height: 1152,
+          sizes: '(max-width: 720px) 90vw, 280px',
+          loading: 'lazy',
+          useSmall: true
+        })
+      : `<div class="capsule-3d-stage" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="44" height="44"><circle cx="32" cy="32" r="22" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="4 3"/><ellipse cx="32" cy="32" rx="22" ry="9" fill="none" stroke="currentColor" stroke-width="1"/><circle cx="32" cy="32" r="3" fill="currentColor"/></svg>
+          <span>Objet 3D · 360°</span>
+        </div>`;
+
+    return `<article class="capsule-card reveal">
+      <button class="capsule-card__media" type="button" data-open-product="${escapeHTML(product.id)}" aria-label="Explorer ${escapeHTML(product.name)} en 3D">
+        ${visual}
+        <span class="capsule-card__pill">Modèle 3D · Illustratif</span>
+      </button>
+      <div class="capsule-card__body">
+        <span class="capsule-card__cat">Nº ${escapeHTML(product.sku || '—')} · ${escapeHTML(product.categoryLabel)}</span>
+        <h3>${escapeHTML(product.name)}</h3>
+        <p>${escapeHTML(product.description)}</p>
+        <button class="order-btn" type="button" data-open-product="${escapeHTML(product.id)}">Explorer en 3D <span aria-hidden="true">↗</span></button>
+      </div>
+    </article>`;
+  }).join('');
+}
+
 /* ---------- Initialisation ---------------------------------------------- */
 async function boot() {
   const catalog = await loadCatalog();
+  const whatsappNumber = catalog?.brand?.whatsapp || WHATSAPP_NUMBER;
 
-  // Compteurs de famille
+  // Compteurs de filtres
   document.querySelectorAll('[data-count]').forEach((node) => {
-    const category = node.dataset.count;
-    const total = category === 'all' ? catalog.products.length : catalog.products.filter((product) => product.category === category).length;
+    const filter = node.dataset.count;
+    let total = 0;
+    if (filter === 'all') total = catalog.products.filter((p) => p.showOnRack).length;
+    else if (filter === 'boutique') total = catalog.products.filter((p) => p.catalogType === 'boutique').length;
+    else total = catalog.products.filter((p) => p.category === filter).length;
     node.textContent = String(total).padStart(2, '0');
   });
 
@@ -89,28 +139,45 @@ async function boot() {
     if (status) status.textContent = 'Le vestiaire se prépare';
   }
 
-  initCart(catalog);
-  const cartUI = initCartUI();
+  let rack = null;
+  const viewer = initViewer({
+    catalog,
+    onClose: () => rack?.clearLeaving?.()
+  });
 
-  const viewer = initViewer({ catalog });
-  const rack = initRack({
+  rack = initRack({
     catalog,
     onSelect: (product, node) => viewer?.open(product, node?.querySelector('.rack-garment__cloth'))
   });
 
-  // Vue index : chaque carte ouvre le visualiseur avec la même transition.
+  renderCapsules3D(catalog);
+
+  // Liens sociaux dynamiques s'ils sont renseignés dans data/products.json
+  const socialHost = document.querySelector('[data-footer-socials]');
+  if (socialHost && Array.isArray(catalog.brand?.socials) && catalog.brand.socials.length) {
+    socialHost.innerHTML = catalog.brand.socials
+      .filter((s) => s && s.url && s.label)
+      .map((s) => `<a href="${escapeHTML(s.url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(s.label)} ↗</a>`)
+      .join('');
+    socialHost.hidden = false;
+  }
+
+  // Ouverture des fiches (index, capsules 3D) & filtres collections
   document.addEventListener('click', (event) => {
     const openButton = event.target.closest('[data-open-product]');
     if (openButton) {
       const product = catalog.products.find((item) => item.id === openButton.dataset.openProduct);
-      const media = openButton.closest('.creation-image') || openButton;
+      const media = openButton.closest('.creation-image, .capsule-card__media') || openButton;
       viewer?.open(product, media);
       return;
     }
+
     const categoryLink = event.target.closest('[data-category-link]');
     if (categoryLink) {
       rack?.setCategory(categoryLink.dataset.categoryLink);
+      return;
     }
+
     if (event.target.closest('[data-size-guide]')) {
       event.preventDefault();
       const dialog = document.getElementById('size-dialog');
@@ -122,55 +189,48 @@ async function boot() {
       }
       return;
     }
+
     if (event.target.closest('[data-size-close]')) {
       const dialog = document.getElementById('size-dialog');
       if (!dialog) return;
       if (typeof dialog.close === 'function') dialog.close();
       else dialog.removeAttribute('open');
     }
-    if (event.target.closest('[data-cart-close]') || event.target.closest('[data-cart-close-link]')) {
-      cartUI?.close();
-    }
   });
 
-  // WhatsApp : un seul point d'entrée pour tous les liens [data-whatsapp].
+  // Tous les déclencheurs WhatsApp génériques
   document.addEventListener('click', (event) => {
     const link = event.target.closest('[data-whatsapp]');
     if (!link) return;
     event.preventDefault();
-    openWhatsApp(messages[link.dataset.whatsapp] || messages.general);
+    openWhatsApp(messages[link.dataset.whatsapp] || messages.general, whatsappNumber);
     if (document.body.classList.contains('menu-open')) setMenu(false);
   });
 
-  // Badge du panier
-  onCartChange(() => {
-    const badge = document.querySelector('[data-cart-open]');
-    if (badge && cartCount() > 0) badge.dataset.hasItems = 'true';
-  });
-
-  // Révélations au défilement
+  // Révélations GSAP
   if (!prefersReducedMotion()) document.documentElement.classList.add('js-anim');
   revealOnScroll(document);
+  animateRackEntrance(document.querySelector('[data-rack-track]'));
   document.addEventListener('lalahouse:index-rendered', () => revealOnScroll(document));
+
   window.addEventListener('error', () => {
     document.documentElement.classList.remove('js-anim');
     document.querySelectorAll('.reveal').forEach((node) => node.classList.add('is-visible'));
   }, { once: true });
 
-  // Hero : entrée séquencée si GSAP est disponible.
   if (hasGSAP && !prefersReducedMotion()) {
     const lines = document.querySelectorAll('.hero-line > span');
     if (lines.length) {
-      gsapLib.from(lines, { yPercent: 112, duration: 1.25, ease: 'power4.out', stagger: 0.12, delay: 0.15 });
+      gsapLib.from(lines, { yPercent: 112, duration: 1.1, ease: 'power4.out', stagger: 0.1, delay: 0.1 });
     }
     const fades = document.querySelectorAll('.hero-fade');
     if (fades.length) {
-      gsapLib.from(fades, { opacity: 0, y: 22, duration: 0.9, ease: 'power3.out', stagger: 0.1, delay: 0.5 });
+      gsapLib.from(fades, { opacity: 0, y: 20, duration: 0.85, ease: 'power3.out', stagger: 0.08, delay: 0.42 });
     }
     const heroImg = document.querySelector('.hero-media img');
     if (heroImg && ScrollTriggerLib) {
       gsapLib.to(heroImg, {
-        yPercent: 12,
+        yPercent: 10,
         ease: 'none',
         scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true }
       });
@@ -178,32 +238,34 @@ async function boot() {
     scrollTriggerRefresh();
   }
 
-  // SEO : données structurées produit cohérentes avec le catalogue publié.
+  // Données structurées SEO honnêtes (prix uniquement pour les pièces réelles à prix public)
   const schema = document.createElement('script');
   schema.type = 'application/ld+json';
   schema.textContent = JSON.stringify({
     '@context': 'https://schema.org',
     '@type': 'ItemList',
-    name: 'Sélection LalaHouse',
-    itemListElement: catalog.products.map((product, index) => ({
-      '@type': 'ListItem',
-      position: index + 1,
-      item: {
-        '@type': 'Product',
-        name: product.name,
-        sku: product.sku || product.id,
-        image: new URL(product.images.front, document.baseURI).href,
-        description: product.description,
-        brand: { '@type': 'Brand', name: 'LalaHouse' },
-        offers: {
-          '@type': 'Offer',
-          price: product.price,
-          priceCurrency: product.currency,
-          availability: 'https://schema.org/PreOrder',
-          url: new URL(`#boutique`, document.baseURI).href
+    name: 'Vestiaire LalaHouse',
+    itemListElement: catalog.products
+      .filter((p) => p.catalogType === 'boutique' && p.price)
+      .map((product, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        item: {
+          '@type': 'Product',
+          name: product.name,
+          sku: product.sku || product.id,
+          image: product.images.front ? new URL(product.images.front, document.baseURI).href : undefined,
+          description: product.description,
+          brand: { '@type': 'Brand', name: 'LalaHouse' },
+          offers: {
+            '@type': 'Offer',
+            price: product.price,
+            priceCurrency: product.currency,
+            availability: 'https://schema.org/PreOrder',
+            url: new URL('#boutique', document.baseURI).href
+          }
         }
-      }
-    }))
+      }))
   });
   document.head.appendChild(schema);
 
@@ -216,7 +278,6 @@ async function boot() {
 }
 
 boot().catch((error) => {
-  // Le site reste lisible : on signale et on propose WhatsApp.
   console.error('LalaHouse — initialisation partielle', error);
   const status = document.getElementById('shop-status');
   if (status) status.textContent = 'Catalogue indisponible';

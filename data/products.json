@@ -1,25 +1,47 @@
 {
-  "version": 2,
+  "version": 3,
   "updatedAt": "2026-11-29",
   "currency": "XOF",
   "brand": {
     "name": "LalaHouse",
     "city": "Porto-Novo",
-    "whatsapp": "2290144603910"
+    "whatsapp": "2290144603910",
+    "phone": "+229 01 44 60 39 10",
+    "socials": []
   },
   "sizes": ["XS", "S", "M", "L", "XL", "XXL"],
   "collections": [
     {
       "id": "essentiels",
-      "label": "Les essentiels",
-      "season": "Permanent",
-      "note": "Les pièces qui restent, saison après saison."
+      "label": "Les essentiels boutique",
+      "season": "Disponible sur WhatsApp",
+      "note": "Les trois pièces disponibles à la commande directe."
+    },
+    {
+      "id": "chemises-tailoring",
+      "label": "Chemises & Tailoring",
+      "season": "Aperçu illustratif",
+      "note": "Chemise en lin, blouse fluide, veste atelier et blazer structuré."
+    },
+    {
+      "id": "denim-casual",
+      "label": "Denim & Casual",
+      "season": "Aperçu illustratif",
+      "note": "Polo piqué, jean selvedge et molleton épais."
+    },
+    {
+      "id": "heritage-soiree",
+      "label": "Robes & Héritage",
+      "season": "Silhouettes 3D",
+      "note": "Robe midi et tenue traditionnelle contemporaine en exploration 3D."
     }
   ],
   "products": [
     {
       "id": "tshirt-premium",
       "sku": "01",
+      "catalogType": "boutique",
+      "showOnRack": true,
       "name": "T-Shirt Premium",
       "category": "hauts",
       "categoryLabel": "Hauts & T-shirts",
@@ -33,7 +55,7 @@
       "care": [],
       "origin": null,
       "availability": "À confirmer",
-      "badge": "L'essentiel",
+      "badge": "En boutique",
       "alt": "T-shirt premium suspendu à un cintre en bois sur fond ivoire",
       "images": {
         "front": "assets/images/rack-tee.jpg",
@@ -64,11 +86,14 @@
         { "label": "XXL", "offered": false }
       ],
       "frames360": null,
-      "model3d": null
+      "model3d": "assets/models/tshirt.glb",
+      "rack": 0
     },
     {
       "id": "pantalon-chic",
       "sku": "02",
+      "catalogType": "boutique",
+      "showOnRack": true,
       "name": "Pantalon Chic",
       "category": "bas",
       "categoryLabel": "Pantalons",
@@ -82,7 +107,7 @@
       "care": [],
       "origin": null,
       "availability": "À confirmer",
-      "badge": "La silhouette",
+      "badge": "En boutique",
       "alt": "Pantalon chic au tombé fluide suspendu à un cintre en bois sur fond ivoire",
       "images": {
         "front": "assets/images/rack-trousers.jpg",
@@ -113,11 +138,14 @@
         { "label": "XXL", "offered": false }
       ],
       "frames360": null,
-      "model3d": null
+      "model3d": "assets/models/trousers.glb",
+      "rack": 1
     },
     {
       "id": "ensemble-complet",
       "sku": "03",
+      "catalogType": "boutique",
+      "showOnRack": true,
       "name": "Ensemble Complet",
       "category": "ensembles",
       "categoryLabel": "Ensembles",
@@ -131,20 +159,24 @@
       "care": [],
       "origin": null,
       "availability": "À confirmer",
-      "badge": "Tout en harmonie",
+      "badge": "En boutique",
       "alt": "Ensemble coordonné olive suspendu à des cintres en bois sur fond ivoire",
       "images": {
         "front": "assets/images/rack-set.jpg",
         "back": "assets/images/rack-set-dos.jpg",
         "side": null,
-        "detail": null
+        "detail": "assets/images/detail-textile.jpg"
       },
       "colorways": [
         {
           "id": "olive",
           "name": "Olive",
           "hex": "#4a5140",
-          "images": { "front": "assets/images/rack-set.jpg", "back": "assets/images/rack-set-dos.jpg" }
+          "images": {
+            "front": "assets/images/rack-set.jpg",
+            "back": "assets/images/rack-set-dos.jpg",
+            "detail": "assets/images/detail-textile.jpg"
+          }
         },
         {
           "id": "neutre",
@@ -162,7 +194,488 @@
         { "label": "XXL", "offered": false }
       ],
       "frames360": null,
-      "model3d": null
+      "model3d": "assets/models/ensemble.glb",
+      "rack": 2
+    },
+    {
+      "id": "chemise-lin-cotonou",
+      "sku": "04",
+      "catalogType": "illustrative",
+      "showOnRack": true,
+      "name": "Chemise Lin Cotonou",
+      "category": "hauts",
+      "categoryLabel": "Chemises Homme",
+      "collection": "chemises-tailoring",
+      "price": null,
+      "priceLabel": "Modèle illustratif",
+      "currency": "XOF",
+      "description": "Chemise homme respirante en lin léger à col italien et poches poitrine plaquées (modèle d'illustration).",
+      "story": "Illustration d'atelier : ourlet liquette souple, nacre mate et tomber naturel pensé pour le climat côtier.",
+      "composition": "Lin & coton (aperçu illustratif)",
+      "cut": "Droite décontractée",
+      "care": ["Lavage doux à 30°", "Repassage vapeur léger"],
+      "origin": "Direction stylistique Atelier",
+      "availability": "Modèle illustratif",
+      "badge": "Aperçu collection",
+      "alt": "Chemise homme en lin ivoire suspendue à un cintre en bois sur fond clair",
+      "images": {
+        "front": "assets/images/rack-shirt-men.jpg",
+        "back": "assets/images/rack-shirt-men-dos.jpg",
+        "side": null,
+        "detail": null
+      },
+      "colorways": [
+        {
+          "id": "ivoire",
+          "name": "Lin Ivoire",
+          "hex": "#f0eadc",
+          "images": { "front": "assets/images/rack-shirt-men.jpg", "back": "assets/images/rack-shirt-men-dos.jpg" }
+        },
+        {
+          "id": "sable",
+          "name": "Sable",
+          "hex": "#c9b595",
+          "images": { "front": null, "back": null }
+        },
+        {
+          "id": "olive-atelier",
+          "name": "Olive",
+          "hex": "#4e5643",
+          "images": { "front": null, "back": null }
+        }
+      ],
+      "sizes": [
+        { "label": "XS", "offered": false },
+        { "label": "S", "offered": true, "stock": null },
+        { "label": "M", "offered": true, "stock": null },
+        { "label": "L", "offered": true, "stock": null },
+        { "label": "XL", "offered": true, "stock": null },
+        { "label": "XXL", "offered": true, "stock": null }
+      ],
+      "frames360": null,
+      "model3d": "assets/models/shirt-men.glb",
+      "rack": 3
+    },
+    {
+      "id": "blouse-soie-ivoire",
+      "sku": "05",
+      "catalogType": "illustrative",
+      "showOnRack": true,
+      "name": "Blouse Soie Ivoire",
+      "category": "hauts",
+      "categoryLabel": "Chemises Femme",
+      "collection": "chemises-tailoring",
+      "price": null,
+      "priceLabel": "Modèle illustratif",
+      "currency": "XOF",
+      "description": "Blouse femme fluide à col officier et patte de boutonnage cachée (modèle d'illustration).",
+      "story": "Illustration d'atelier : une coupe féminine fluide aux poignets finis avec sobriété.",
+      "composition": "Crêpe soyeux (aperçu illustratif)",
+      "cut": "Fluide ajustée",
+      "care": ["Lavage à froid", "Séchage sur cintre"],
+      "origin": "Direction stylistique Atelier",
+      "availability": "Modèle illustratif",
+      "badge": "Aperçu collection",
+      "alt": "Blouse femme en soie crème suspendue à un cintre en bois sur fond ivoire",
+      "images": {
+        "front": "assets/images/rack-shirt-women.jpg",
+        "back": "assets/images/rack-shirt-women-dos.jpg",
+        "side": null,
+        "detail": null
+      },
+      "colorways": [
+        {
+          "id": "creme",
+          "name": "Crème Soie",
+          "hex": "#f6f0e3",
+          "images": { "front": "assets/images/rack-shirt-women.jpg", "back": "assets/images/rack-shirt-women-dos.jpg" }
+        },
+        {
+          "id": "champagne",
+          "name": "Champagne",
+          "hex": "#dfd0b8",
+          "images": { "front": null, "back": null }
+        },
+        {
+          "id": "encre",
+          "name": "Noir d'Encre",
+          "hex": "#23201b",
+          "images": { "front": null, "back": null }
+        }
+      ],
+      "sizes": [
+        { "label": "XS", "offered": true, "stock": null },
+        { "label": "S", "offered": true, "stock": null },
+        { "label": "M", "offered": true, "stock": null },
+        { "label": "L", "offered": true, "stock": null },
+        { "label": "XL", "offered": false },
+        { "label": "XXL", "offered": false }
+      ],
+      "frames360": null,
+      "model3d": "assets/models/shirt-women.glb",
+      "rack": 4
+    },
+    {
+      "id": "polo-pique-cacao",
+      "sku": "06",
+      "catalogType": "illustrative",
+      "showOnRack": true,
+      "name": "Polo Piqué Cacao",
+      "category": "hauts",
+      "categoryLabel": "Polos",
+      "collection": "denim-casual",
+      "price": null,
+      "priceLabel": "Modèle illustratif",
+      "currency": "XOF",
+      "description": "Polo en maille piquée ton cacao profond, col structuré deux boutons (modèle d'illustration).",
+      "story": "Illustration d'atelier : équilibre entre tenue structurée et aisance décontractée.",
+      "composition": "Coton piqué (aperçu illustratif)",
+      "cut": "Droite nette",
+      "care": ["Lavage à 30°", "Séchage à plat"],
+      "origin": "Direction stylistique Atelier",
+      "availability": "Modèle illustratif",
+      "badge": "Aperçu collection",
+      "alt": "Polo cacao en coton piqué suspendu à un cintre en bois sur fond ivoire",
+      "images": {
+        "front": "assets/images/rack-polo.jpg",
+        "back": "assets/images/rack-polo-dos.jpg",
+        "side": null,
+        "detail": null
+      },
+      "colorways": [
+        {
+          "id": "cacao",
+          "name": "Cacao",
+          "hex": "#3b2b24",
+          "images": { "front": "assets/images/rack-polo.jpg", "back": "assets/images/rack-polo-dos.jpg" }
+        },
+        {
+          "id": "ecru",
+          "name": "Écru",
+          "hex": "#eee7d8",
+          "images": { "front": null, "back": null }
+        },
+        {
+          "id": "marine",
+          "name": "Marine",
+          "hex": "#212e42",
+          "images": { "front": null, "back": null }
+        }
+      ],
+      "sizes": [
+        { "label": "XS", "offered": false },
+        { "label": "S", "offered": true, "stock": null },
+        { "label": "M", "offered": true, "stock": null },
+        { "label": "L", "offered": true, "stock": null },
+        { "label": "XL", "offered": true, "stock": null },
+        { "label": "XXL", "offered": true, "stock": null }
+      ],
+      "frames360": null,
+      "model3d": "assets/models/polo.glb",
+      "rack": 5
+    },
+    {
+      "id": "jean-selvedge-indigo",
+      "sku": "07",
+      "catalogType": "illustrative",
+      "showOnRack": true,
+      "name": "Jean Selvedge Indigo",
+      "category": "bas",
+      "categoryLabel": "Jeans",
+      "collection": "denim-casual",
+      "price": null,
+      "priceLabel": "Modèle illustratif",
+      "currency": "XOF",
+      "description": "Jean droit en denim indigo brut à revers soigné et poches arrière plaquées (modèle d'illustration).",
+      "story": "Illustration d'atelier : une toile dense à la tenue durable qui s'assouplit avec le temps.",
+      "composition": "Denim coton selvedge (aperçu illustratif)",
+      "cut": "Droite moderne",
+      "care": ["Lavage à l'envers à froid"],
+      "origin": "Direction stylistique Atelier",
+      "availability": "Modèle illustratif",
+      "badge": "Aperçu collection",
+      "alt": "Jean indigo brut suspendu à un cintre à pinces sur fond ivoire",
+      "images": {
+        "front": "assets/images/rack-jeans.jpg",
+        "back": "assets/images/rack-jeans-dos.jpg",
+        "side": null,
+        "detail": null
+      },
+      "colorways": [
+        {
+          "id": "indigo",
+          "name": "Indigo Brut",
+          "hex": "#21314a",
+          "images": { "front": "assets/images/rack-jeans.jpg", "back": "assets/images/rack-jeans-dos.jpg" }
+        },
+        {
+          "id": "charbon",
+          "name": "Charbon",
+          "hex": "#36383e",
+          "images": { "front": null, "back": null }
+        }
+      ],
+      "sizes": [
+        { "label": "XS", "offered": false },
+        { "label": "S", "offered": true, "stock": null },
+        { "label": "M", "offered": true, "stock": null },
+        { "label": "L", "offered": true, "stock": null },
+        { "label": "XL", "offered": true, "stock": null },
+        { "label": "XXL", "offered": false }
+      ],
+      "frames360": null,
+      "model3d": "assets/models/jeans.glb",
+      "rack": 6
+    },
+    {
+      "id": "veste-atelier-sable",
+      "sku": "08",
+      "catalogType": "illustrative",
+      "showOnRack": true,
+      "name": "Veste Atelier Sable",
+      "category": "vestes",
+      "categoryLabel": "Vestes",
+      "collection": "chemises-tailoring",
+      "price": null,
+      "priceLabel": "Modèle illustratif",
+      "currency": "XOF",
+      "description": "Veste saharienne légère en sergé de coton sable, poches poitrine à rabat (modèle d'illustration).",
+      "story": "Illustration d'atelier : une surchemise-veste utilitaire aux épaules souples et aux coutures propres.",
+      "composition": "Sergé de coton (aperçu illustratif)",
+      "cut": "Relaxed structurée",
+      "care": ["Nettoyage doux ou lavage à 30°"],
+      "origin": "Direction stylistique Atelier",
+      "availability": "Modèle illustratif",
+      "badge": "Aperçu collection",
+      "alt": "Veste atelier sable suspendue à un cintre en bois sur fond ivoire",
+      "images": {
+        "front": "assets/images/rack-jacket.jpg",
+        "back": "assets/images/rack-jacket-dos.jpg",
+        "side": null,
+        "detail": null
+      },
+      "colorways": [
+        {
+          "id": "sable",
+          "name": "Sable Chaud",
+          "hex": "#c09c6d",
+          "images": { "front": "assets/images/rack-jacket.jpg", "back": "assets/images/rack-jacket-dos.jpg" }
+        },
+        {
+          "id": "olive",
+          "name": "Olive Atelier",
+          "hex": "#4a5140",
+          "images": { "front": null, "back": null }
+        },
+        {
+          "id": "tabac",
+          "name": "Tabac",
+          "hex": "#6a4c36",
+          "images": { "front": null, "back": null }
+        }
+      ],
+      "sizes": [
+        { "label": "XS", "offered": false },
+        { "label": "S", "offered": true, "stock": null },
+        { "label": "M", "offered": true, "stock": null },
+        { "label": "L", "offered": true, "stock": null },
+        { "label": "XL", "offered": true, "stock": null },
+        { "label": "XXL", "offered": false }
+      ],
+      "frames360": null,
+      "model3d": "assets/models/jacket.glb",
+      "rack": 7
+    },
+    {
+      "id": "blazer-lin-ecru",
+      "sku": "09",
+      "catalogType": "illustrative",
+      "showOnRack": false,
+      "name": "Blazer Lin Écru",
+      "category": "vestes",
+      "categoryLabel": "Blazers & Formel",
+      "collection": "chemises-tailoring",
+      "price": null,
+      "priceLabel": "Modèle illustratif · 3D",
+      "currency": "XOF",
+      "description": "Blazer tailleur en lin écru à revers crantés et boutonnage deux boutons (aperçu 3D & lookbook).",
+      "story": "Pièce formelle épurée à porter sur un t-shirt ou une chemise fluide. Exploration 3D complète ci-contre.",
+      "composition": "Lin tailleur (aperçu illustratif)",
+      "cut": "Tailleur semi-ajustée",
+      "care": ["Nettoyage à sec recommandé"],
+      "origin": "Direction stylistique Atelier",
+      "availability": "Modèle illustratif · 3D",
+      "badge": "Aperçu 3D",
+      "alt": "Blazer tailleur écru dans une lumière naturelle d'atelier",
+      "images": {
+        "front": "assets/images/hero-editorial.jpg",
+        "back": null,
+        "side": null,
+        "detail": null
+      },
+      "colorways": [
+        {
+          "id": "ecru",
+          "name": "Écru Lin",
+          "hex": "#ebe2d1",
+          "images": { "front": "assets/images/hero-editorial.jpg", "back": null }
+        },
+        {
+          "id": "tabac",
+          "name": "Tabac",
+          "hex": "#6e523a",
+          "images": { "front": null, "back": null }
+        },
+        {
+          "id": "anthracite",
+          "name": "Anthracite",
+          "hex": "#2d2c2b",
+          "images": { "front": null, "back": null }
+        }
+      ],
+      "sizes": [
+        { "label": "XS", "offered": false },
+        { "label": "S", "offered": true, "stock": null },
+        { "label": "M", "offered": true, "stock": null },
+        { "label": "L", "offered": true, "stock": null },
+        { "label": "XL", "offered": true, "stock": null },
+        { "label": "XXL", "offered": false }
+      ],
+      "frames360": null,
+      "model3d": "assets/models/blazer.glb",
+      "rack": 8
+    },
+    {
+      "id": "robe-midi-terracotta",
+      "sku": "10",
+      "catalogType": "illustrative",
+      "showOnRack": false,
+      "name": "Robe Midi Terracotta",
+      "category": "robes",
+      "categoryLabel": "Robes",
+      "collection": "heritage-soiree",
+      "price": null,
+      "priceLabel": "Modèle illustratif · 3D",
+      "currency": "XOF",
+      "description": "Robe midi fluide à taille marquée et jupe évasée à plis souples (prototype 3D).",
+      "story": "Silhouette féminine en volume 3D interactif : tournez le modèle pour observer le drapé de la jupe.",
+      "composition": "Lin lavé (aperçu illustratif)",
+      "cut": "Cintrée & évasée",
+      "care": ["Lavage délicat à froid"],
+      "origin": "Direction stylistique Atelier",
+      "availability": "Prototype 3D illustratif",
+      "badge": "Prototype 3D",
+      "alt": "Silhouette 3D de robe midi terracotta à taille marquée",
+      "images": {
+        "front": null,
+        "back": null,
+        "side": null,
+        "detail": null
+      },
+      "colorways": [
+        { "id": "terracotta", "name": "Terracotta", "hex": "#b56847", "images": {} },
+        { "id": "ivoire", "name": "Ivoire", "hex": "#efe8d8", "images": {} },
+        { "id": "olive", "name": "Olive", "hex": "#48503e", "images": {} }
+      ],
+      "sizes": [
+        { "label": "XS", "offered": true, "stock": null },
+        { "label": "S", "offered": true, "stock": null },
+        { "label": "M", "offered": true, "stock": null },
+        { "label": "L", "offered": true, "stock": null },
+        { "label": "XL", "offered": false },
+        { "label": "XXL", "offered": false }
+      ],
+      "frames360": null,
+      "model3d": "assets/models/dress.glb",
+      "rack": 9
+    },
+    {
+      "id": "sweat-molleton-pierre",
+      "sku": "11",
+      "catalogType": "illustrative",
+      "showOnRack": false,
+      "name": "Sweat Molleton Pierre",
+      "category": "casual",
+      "categoryLabel": "Sweats & Casual",
+      "collection": "denim-casual",
+      "price": null,
+      "priceLabel": "Modèle illustratif · 3D",
+      "currency": "XOF",
+      "description": "Sweat col rond en molleton lourd, finitions bord-côte aux poignets et à la taille (prototype 3D).",
+      "story": "Volume décontracté en exploration 3D complète pour apprécier l'épaule tombante et le bord-côte.",
+      "composition": "Molleton coton (aperçu illustratif)",
+      "cut": "Ample confortable",
+      "care": ["Lavage à 30° sur l'envers"],
+      "origin": "Direction stylistique Atelier",
+      "availability": "Prototype 3D illustratif",
+      "badge": "Prototype 3D",
+      "alt": "Silhouette 3D de sweat col rond ton pierre",
+      "images": {
+        "front": null,
+        "back": null,
+        "side": null,
+        "detail": null
+      },
+      "colorways": [
+        { "id": "pierre", "name": "Pierre", "hex": "#8f897d", "images": {} },
+        { "id": "noir", "name": "Noir Charbon", "hex": "#252320", "images": {} },
+        { "id": "ecru", "name": "Écru", "hex": "#e8e1d3", "images": {} }
+      ],
+      "sizes": [
+        { "label": "XS", "offered": false },
+        { "label": "S", "offered": true, "stock": null },
+        { "label": "M", "offered": true, "stock": null },
+        { "label": "L", "offered": true, "stock": null },
+        { "label": "XL", "offered": true, "stock": null },
+        { "label": "XXL", "offered": true, "stock": null }
+      ],
+      "frames360": null,
+      "model3d": "assets/models/sweat.glb",
+      "rack": 10
+    },
+    {
+      "id": "ensemble-bazin-heritage",
+      "sku": "12",
+      "catalogType": "illustrative",
+      "showOnRack": false,
+      "name": "Ensemble Bazin Contemporain",
+      "category": "traditionnel",
+      "categoryLabel": "Tenues Traditionnelles",
+      "collection": "heritage-soiree",
+      "price": null,
+      "priceLabel": "Modèle illustratif · 3D",
+      "currency": "XOF",
+      "description": "Tunique moderne à col mandarin brodé ton sur ton et pantalon assorti (prototype 3D).",
+      "story": "Une rencontre entre coupe contemporaine et savoir-faire ouest-africain, modélisée en 3D pour examiner la patte brodée sous chaque angle.",
+      "composition": "Bazin coton riche (aperçu illustratif)",
+      "cut": "Tunique droite & pantalon fuselé",
+      "care": ["Lavage délicat à la main"],
+      "origin": "Inspiration Porto-Novo",
+      "availability": "Prototype 3D illustratif",
+      "badge": "Prototype 3D",
+      "alt": "Silhouette 3D d'ensemble traditionnel contemporain ivoire et sable",
+      "images": {
+        "front": null,
+        "back": null,
+        "side": null,
+        "detail": null
+      },
+      "colorways": [
+        { "id": "ivoire-sable", "name": "Ivoire & Sable", "hex": "#f3ede0", "images": {} },
+        { "id": "sauge", "name": "Sauge", "hex": "#5e6a56", "images": {} },
+        { "id": "indigo", "name": "Indigo Royal", "hex": "#23334c", "images": {} }
+      ],
+      "sizes": [
+        { "label": "XS", "offered": false },
+        { "label": "S", "offered": true, "stock": null },
+        { "label": "M", "offered": true, "stock": null },
+        { "label": "L", "offered": true, "stock": null },
+        { "label": "XL", "offered": true, "stock": null },
+        { "label": "XXL", "offered": true, "stock": null }
+      ],
+      "frames360": null,
+      "model3d": "assets/models/traditional.glb",
+      "rack": 11
     }
   ]
 }

@@ -1,16 +1,14 @@
 /* ==========================================================================
    LALAHOUSE — Back-office
    · Lit le catalogue (Supabase si configuré, sinon data/products.json).
-   · Édite les pièces : images (face, dos, profil, détail), séquence 360°,
+   · Édite les pièces : statut réel vs illustratif, affichage sur le portant,
+     images (face, dos, profil, détail), modèles 3D .glb, séquence 360°,
      coloris, tailles et stock, prix, composition, coupe, collection.
    · Enregistre un brouillon local, prévisualisable sur le site.
    · Exporte le JSON publié, importe un JSON, ou publie dans Supabase.
-   Aucune donnée n'est inventée : les champs vides restent vides et le site
-   affiche « à confirmer ».
    ========================================================================== */
 import {
   normaliseProduct,
-  formatPrice,
   escapeHTML,
   draftStorage,
   invalidateCatalog,
@@ -21,22 +19,26 @@ import {
 
 const ALL_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 const CATEGORIES = [
-  { id: 'hauts', label: 'Hauts & T-shirts' },
-  { id: 'bas', label: 'Pantalons' },
+  { id: 'hauts', label: 'Hauts, Chemises & Polos' },
+  { id: 'bas', label: 'Pantalons & Jeans' },
+  { id: 'vestes', label: 'Vestes & Blazers' },
   { id: 'ensembles', label: 'Ensembles' },
+  { id: 'robes', label: 'Robes' },
+  { id: 'casual', label: 'Sweats & Casual' },
+  { id: 'traditionnel', label: 'Tenues Traditionnelles' },
   { id: 'accessoires', label: 'Accessoires' },
   { id: 'autres', label: 'Autres' }
 ];
 const IMAGE_SLOTS = [
-  { key: 'front', label: 'Face', hint: 'Vue principale, affichée sur le portant' },
-  { key: 'back', label: 'Dos', hint: 'Utilisée pour la rotation simulée' },
+  { key: 'front', label: 'Face', hint: 'Vue principale affichée sur le portant (896 × 1200)' },
+  { key: 'back', label: 'Dos', hint: 'Vue arrière studio' },
   { key: 'side', label: 'Profil', hint: 'Vue latérale' },
   { key: 'detail', label: 'Détail', hint: 'Matière, couture, finition' }
 ];
 
 const state = {
-  source: null,       // 'supabase' | 'json' | 'fallback'
-  catalog: null,      // objet éditable (produits bruts)
+  source: null,
+  catalog: null,
   selectedId: null,
   dirty: false,
   session: null,
@@ -81,18 +83,29 @@ async function loadPublished() {
     if (!response.ok) throw new Error(String(response.status));
     return { payload: await response.json(), source: 'json', updatedAt: null };
   } catch (_) {
-    return { payload: { version: 2, products: Array.isArray(window.LALAHOUSE_PRODUCTS) ? window.LALAHOUSE_PRODUCTS : [], sizes: ALL_SIZES }, source: 'fallback', updatedAt: null };
+    return {
+      payload: {
+        version: 3,
+        products: Array.isArray(window.LALAHOUSE_PRODUCTS) ? window.LALAHOUSE_PRODUCTS : [],
+        sizes: ALL_SIZES
+      },
+      source: 'fallback',
+      updatedAt: null
+    };
   }
 }
 
 const blankProduct = () => ({
   id: `piece-${Date.now().toString(36)}`,
   sku: String((state.catalog?.products?.length || 0) + 1).padStart(2, '0'),
+  catalogType: 'boutique',
+  showOnRack: true,
   name: 'Nouvelle pièce',
   category: 'hauts',
-  categoryLabel: 'Hauts & T-shirts',
+  categoryLabel: 'Hauts, Chemises & Polos',
   collection: 'essentiels',
-  price: 0,
+  price: null,
+  priceLabel: '',
   currency: 'XOF',
   description: '',
   story: '',
@@ -101,17 +114,16 @@ const blankProduct = () => ({
   care: [],
   origin: '',
   availability: 'À confirmer',
-  badge: '',
+  badge: 'En boutique',
   alt: '',
   images: { front: '', back: '', side: '', detail: '' },
   colorways: [{ id: 'coloris-1', name: 'Coloris 1', hex: '#d8cdb9', images: { front: '', back: '' } }],
   sizes: ALL_SIZES.map((label) => ({ label, offered: false, stock: null })),
   frames360: null,
-  model3d: null,
+  model3d: '',
   rack: state.catalog?.products?.length || 0
 });
 
-/** Les produits sont conservés à plat (bruts) pour ne rien perdre à l'export. */
 function toEditable(raw) {
   const product = normaliseProduct(raw, ALL_SIZES);
   if (!product) return null;
@@ -122,7 +134,12 @@ function toEditable(raw) {
     images: { ...product.images },
     colorways: product.colorways.map((colorway) => ({
       ...colorway,
-      images: { front: colorway.images.front || '', back: colorway.images.back || '', side: colorway.images.side || '', detail: colorway.images.detail || '' }
+      images: {
+        front: colorway.images.front || '',
+        back: colorway.images.back || '',
+        side: colorway.images.side || '',
+        detail: colorway.images.detail || ''
+      }
     })),
     sizes: product.sizes.map((entry) => ({ ...entry })),
     frames360: product.frames360 ? [...product.frames360] : null,
@@ -134,17 +151,21 @@ function toEditable(raw) {
 function toPayload() {
   return {
     ...state.catalog,
+    version: 3,
     updatedAt: new Date().toISOString().slice(0, 10),
     products: state.catalog.products.map(({ _raw, ...product }) => ({
       ...product,
-      images: Object.fromEntries(Object.entries(product.images).filter(([, value]) => Boolean(value))),
+      images: Object.fromEntries(Object.entries(product.images).map(([k, v]) => [k, v || null])),
       colorways: product.colorways.map((colorway) => ({
         ...colorway,
-        images: Object.fromEntries(Object.entries(colorway.images).filter(([, value]) => Boolean(value)))
+        images: Object.fromEntries(Object.entries(colorway.images).map(([k, v]) => [k, v || null]))
       })),
+      price: product.price !== null && Number(product.price) > 0 ? Number(product.price) : null,
+      priceLabel: product.priceLabel || undefined,
       composition: product.composition || null,
       cut: product.cut || null,
       origin: product.origin || null,
+      model3d: product.model3d || null,
       frames360: product.frames360 && product.frames360.length ? product.frames360 : null
     }))
   };
@@ -157,12 +178,16 @@ function renderList() {
   if (!el.list) return;
   el.list.innerHTML = products.map((product) => {
     const image = product.colorways[0]?.images.front || product.images.front || '';
+    const thumb = image
+      ? `<img src="../${escapeHTML(image)}" alt="" width="44" height="56" loading="lazy">`
+      : '<span class="admin-item__3d">3D</span>';
+    const typeLabel = product.catalogType === 'illustrative' ? 'Illustratif' : 'Boutique';
     return `<li draggable="true" data-drag-id="${escapeHTML(product.id)}">
       <button class="admin-item ${product.id === state.selectedId ? 'is-active' : ''}" type="button" data-select="${escapeHTML(product.id)}">
-        <img src="${escapeHTML(image)}" alt="" width="44" height="56" loading="lazy">
+        ${thumb}
         <span class="admin-item__text">
           <b>${escapeHTML(product.name)}</b>
-          <span>Nº ${escapeHTML(product.sku || '—')} · ${escapeHTML(product.categoryLabel)}</span>
+          <span>Nº ${escapeHTML(product.sku || '—')} · ${typeLabel} · ${escapeHTML(product.categoryLabel)}</span>
         </span>
         <span class="admin-item__grip" aria-hidden="true">⠿</span>
       </button>
@@ -175,15 +200,15 @@ function renderList() {
 
 function renderStats() {
   const products = state.catalog?.products || [];
-  const colorways = products.reduce((total, product) => total + product.colorways.length, 0);
-  const withBack = products.filter((product) => product.images.back || product.colorways.some((color) => color.images.back)).length;
-  const withSeq = products.filter((product) => product.frames360?.length).length;
+  const realCount = products.filter((p) => p.catalogType === 'boutique').length;
+  const with3d = products.filter((p) => Boolean(p.model3d)).length;
+  const withBack = products.filter((p) => p.images.back || p.colorways.some((c) => c.images.back)).length;
   if (el.stats) {
     el.stats.innerHTML = [
       ['Pièces', String(products.length).padStart(2, '0')],
-      ['Coloris', String(colorways).padStart(2, '0')],
-      ['Vues dos', `${withBack}/${products.length}`],
-      ['Séquences 360', String(withSeq)]
+      ['Boutique', String(realCount).padStart(2, '0')],
+      ['Modèles 3D', `${with3d}/${products.length}`],
+      ['Vues dos', `${withBack}/${products.length}`]
     ].map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
   }
   if (el.sourceBadge) {
@@ -203,7 +228,7 @@ function renderEditor() {
   if (!product) {
     el.editor.innerHTML = `<div class="admin-empty" data-editor-empty>
       <h2>Sélectionnez une pièce</h2>
-      <p>Choisissez une pièce dans la liste pour renseigner ses photographies, coloris, tailles et informations.</p></div>`;
+      <p>Choisissez une pièce dans la liste pour renseigner ses photographies, modèle 3D, coloris, tailles et informations.</p></div>`;
     return;
   }
   const cover = product.colorways[0]?.images.front || product.images.front || '';
@@ -218,11 +243,22 @@ function renderEditor() {
     </div>
 
     <fieldset class="admin-fieldset">
-      <legend>Informations</legend>
+      <legend>Statut &amp; Informations</legend>
       <div class="admin-fields">
         <div class="admin-field admin-field--wide">
           <label for="f-name">Nom de la pièce</label>
           <input id="f-name" type="text" data-bind="name" value="${escapeHTML(product.name)}" required>
+        </div>
+        <div class="admin-field">
+          <label for="f-type">Type de fiche</label>
+          <select id="f-type" data-bind="catalogType">
+            <option value="boutique" ${product.catalogType === 'boutique' ? 'selected' : ''}>Pièce boutique (réelle en vente)</option>
+            <option value="illustrative" ${product.catalogType === 'illustrative' ? 'selected' : ''}>Modèle illustratif (aperçu / 3D)</option>
+          </select>
+        </div>
+        <div class="admin-field admin-field--check" style="align-self:end;min-height:38px">
+          <input id="f-rack" type="checkbox" data-bind-check="showOnRack" ${product.showOnRack ? 'checked' : ''}>
+          <label for="f-rack">Suspendre sur le portant (requiert une photo face sur cintre)</label>
         </div>
         <div class="admin-field">
           <label for="f-sku">Numéro éditorial</label>
@@ -231,7 +267,6 @@ function renderEditor() {
         <div class="admin-field">
           <label for="f-id">Identifiant (URL/WhatsApp)</label>
           <input id="f-id" type="text" data-bind="id" value="${escapeHTML(product.id)}">
-          <small>Modifier l’identifiant casse les anciens liens.</small>
         </div>
         <div class="admin-field">
           <label for="f-category">Famille</label>
@@ -244,25 +279,25 @@ function renderEditor() {
           <input id="f-collection" type="text" data-bind="collection" value="${escapeHTML(product.collection || '')}" placeholder="essentiels">
         </div>
         <div class="admin-field">
-          <label for="f-price">Prix (FCFA)</label>
-          <input id="f-price" type="number" min="0" step="500" data-bind="price" value="${product.price}">
+          <label for="f-price">Prix (FCFA, laisser vide si illustratif)</label>
+          <input id="f-price" type="number" min="0" step="500" data-bind="price" value="${product.price ?? ''}" placeholder="Sur demande">
+        </div>
+        <div class="admin-field">
+          <label for="f-price-label">Mention tarifaire (si pas de prix)</label>
+          <input id="f-price-label" type="text" data-bind="priceLabel" value="${escapeHTML(product.priceLabel || '')}" placeholder="Modèle illustratif">
         </div>
         <div class="admin-field">
           <label for="f-availability">Disponibilité affichée</label>
           <select id="f-availability" data-bind="availability">
-            ${['Disponible', 'Sur commande', 'À confirmer', 'Épuisé'].map((value) => `<option value="${value}" ${value === product.availability ? 'selected' : ''}>${value}</option>`).join('')}
+            ${['Disponible', 'Sur commande', 'À confirmer', 'Modèle illustratif', 'Prototype 3D illustratif', 'Épuisé'].map((value) => `<option value="${value}" ${value === product.availability ? 'selected' : ''}>${value}</option>`).join('')}
           </select>
         </div>
         <div class="admin-field">
-          <label for="f-badge">Étiquette éditoriale</label>
-          <input id="f-badge" type="text" data-bind="badge" value="${escapeHTML(product.badge || '')}" placeholder="L’essentiel">
-        </div>
-        <div class="admin-field">
           <label for="f-cut">Coupe</label>
-          <input id="f-cut" type="text" data-bind="cut" value="${escapeHTML(product.cut || '')}" placeholder="Droite, oversize…">
+          <input id="f-cut" type="text" data-bind="cut" value="${escapeHTML(product.cut || '')}" placeholder="Droite, fluide…">
         </div>
         <div class="admin-field admin-field--wide">
-          <label for="f-description">Description courte (portant, SEO)</label>
+          <label for="f-description">Description courte (index, SEO)</label>
           <textarea id="f-description" data-bind="description">${escapeHTML(product.description)}</textarea>
         </div>
         <div class="admin-field admin-field--wide">
@@ -271,11 +306,11 @@ function renderEditor() {
         </div>
         <div class="admin-field">
           <label for="f-composition">Composition</label>
-          <input id="f-composition" type="text" data-bind="composition" value="${escapeHTML(product.composition || '')}" placeholder="100 % coton">
+          <input id="f-composition" type="text" data-bind="composition" value="${escapeHTML(product.composition || '')}" placeholder="À confirmer">
         </div>
         <div class="admin-field">
           <label for="f-origin">Origine</label>
-          <input id="f-origin" type="text" data-bind="origin" value="${escapeHTML(product.origin || '')}" placeholder="Bénin">
+          <input id="f-origin" type="text" data-bind="origin" value="${escapeHTML(product.origin || '')}" placeholder="Porto-Novo">
         </div>
         <div class="admin-field admin-field--wide">
           <label for="f-care">Entretien (séparé par « · »)</label>
@@ -289,21 +324,21 @@ function renderEditor() {
     </fieldset>
 
     <fieldset class="admin-fieldset">
-      <div class="admin-fieldset__title">Photographies
+      <div class="admin-fieldset__title">Photographies studio
         <span class="admin-tag">face · dos · profil · détail</span>
       </div>
-      <p class="admin-fieldset__hint">Renseignez un chemin ou une URL. Sans vue dos, le visualiseur annonce une rotation limitée (aucune fausse 3D).</p>
+      <p class="admin-fieldset__hint">Chemin relatif (ex. <code>assets/images/rack-tee.jpg</code>). Sans vue dos, seule la vue face ou le modèle 3D est proposé.</p>
       <div class="admin-fields">
         ${IMAGE_SLOTS.map((slot) => imageField(slot, product.images[slot.key] || '')).join('')}
       </div>
-      ${cover ? `<div class="admin-live"><img src="${escapeHTML(cover)}" alt=""><span>Aperçu de la vue face — c’est l’image affichée sur le portant.</span></div>` : ''}
+      ${cover ? `<div class="admin-live"><img src="../${escapeHTML(cover)}" alt=""><span>Aperçu de la vue face affichée sur le portant.</span></div>` : ''}
     </fieldset>
 
     <fieldset class="admin-fieldset">
       <div class="admin-fieldset__title">Coloris
         <button class="admin-add" type="button" data-add-colorway>+ Ajouter un coloris</button>
       </div>
-      <p class="admin-fieldset__hint">Le premier coloris est celui du portant. Chaque coloris peut avoir ses propres vues face et dos.</p>
+      <p class="admin-fieldset__hint">En mode 3D, la nuance <code>hex</code> teinte dynamiquement le tissu en temps réel. Ne liez des photos que si elles montrent réellement ce coloris.</p>
       <div class="admin-colorways">
         ${product.colorways.map((colorway, index) => colorwayField(colorway, index)).join('')}
       </div>
@@ -311,7 +346,7 @@ function renderEditor() {
 
     <fieldset class="admin-fieldset">
       <div class="admin-fieldset__title">Tailles &amp; stock</div>
-      <p class="admin-fieldset__hint">Cochez les tailles réellement proposées. Un stock à 0 affiche la taille comme épuisée ; laissez vide si le stock n’est pas suivi.</p>
+      <p class="admin-fieldset__hint">Cochez les tailles proposées. Un stock à 0 marque la taille comme épuisée ; laissez vide si confirmé sur WhatsApp.</p>
       <div class="admin-sizes">
         ${product.sizes.map((entry) => `
           <div class="admin-size ${entry.offered ? '' : 'is-off'}" data-size-row="${escapeHTML(entry.label)}">
@@ -325,16 +360,17 @@ function renderEditor() {
     </fieldset>
 
     <fieldset class="admin-fieldset">
-      <div class="admin-fieldset__title">Séquence 360° <span class="admin-tag">facultatif</span></div>
-      <p class="admin-fieldset__hint">Chemins des images de rotation, dans l’ordre. Une par ligne. Sans séquence, le visualiseur utilise la rotation simulée face/dos.</p>
-      <div class="admin-field">
-        <textarea data-bind="frames360" rows="4" placeholder="assets/images/piece-360/01.jpg&#10;assets/images/piece-360/02.jpg">${escapeHTML((product.frames360 || []).join('\n'))}</textarea>
-        <small>${product.frames360?.length ? `${product.frames360.length} vues chargées.` : 'Aucune séquence.'}</small>
+      <div class="admin-fieldset__title">Modèle 3D &amp; Séquence 360° <span class="admin-tag">WebGL / Photos</span></div>
+      <p class="admin-fieldset__hint">Le visualiseur charge en priorité le modèle <code>.glb</code> Three.js, ou bascule sur la séquence de photos si renseignée.</p>
+      <div class="admin-field" style="margin-bottom:12px">
+        <label for="f-model3d">Modèle 3D (.glb)</label>
+        <input id="f-model3d" type="text" data-bind="model3d" value="${escapeHTML(product.model3d || '')}" placeholder="assets/models/tshirt.glb">
+        <small>${product.model3d ? 'Modèle 3D actif dans le visualiseur.' : 'Aucun modèle 3D configuré.'}</small>
       </div>
-      <div class="admin-field" style="margin-top:8px">
-        <label for="f-model3d">Modèle 3D (facultatif)</label>
-        <input id="f-model3d" type="text" data-bind="model3d" value="${escapeHTML(product.model3d || '')}" placeholder="assets/models/piece.glb">
-        <small>Réservé : le visualiseur actuel ne charge pas de GLB. Le champ est conservé pour une intégration Three.js ultérieure.</small>
+      <div class="admin-field">
+        <label>Séquence photographique 360° (une URL par ligne, facultatif)</label>
+        <textarea data-bind="frames360" rows="4" placeholder="assets/images/piece-360/01.jpg&#10;assets/images/piece-360/02.jpg">${escapeHTML((product.frames360 || []).join('\n'))}</textarea>
+        <small>${product.frames360?.length ? `${product.frames360.length} vues chargées.` : 'Aucune séquence photo.'}</small>
       </div>
     </fieldset>
   </form>`;
@@ -344,7 +380,7 @@ function renderEditor() {
 
 function imageField(slot, value) {
   return `<div class="admin-image" data-image-slot="${slot.key}">
-    <div class="admin-image__preview">${value ? `<img src="${escapeHTML(value)}" alt="">` : '<span>Aucune image</span>'}</div>
+    <div class="admin-image__preview">${value ? `<img src="../${escapeHTML(value)}" alt="">` : '<span>Aucune image</span>'}</div>
     <div class="admin-image__body">
       <label for="img-${slot.key}">Vue ${slot.label}</label>
       <input id="img-${slot.key}" type="text" data-base-image="${slot.key}" value="${escapeHTML(value)}" placeholder="assets/images/…">
@@ -372,20 +408,20 @@ function colorwayField(colorway, index) {
         <input type="text" data-colorway-field="id" value="${escapeHTML(colorway.id)}">
       </div>
       <div class="admin-field">
-        <label>Teinte (échantillon)</label>
+        <label>Teinte (3D &amp; pastille)</label>
         <input type="color" data-colorway-field="hex" value="${escapeHTML(colorway.hex)}">
       </div>
       <div class="admin-field">
         <label>Image face</label>
-        <input type="text" data-colorway-image="front" value="${escapeHTML(colorway.images.front || '')}" placeholder="hérite de la vue face">
+        <input type="text" data-colorway-image="front" value="${escapeHTML(colorway.images.front || '')}" placeholder="aucune (utilise la 3D)">
       </div>
       <div class="admin-field">
         <label>Image dos</label>
-        <input type="text" data-colorway-image="back" value="${escapeHTML(colorway.images.back || '')}" placeholder="hérite de la vue dos">
+        <input type="text" data-colorway-image="back" value="${escapeHTML(colorway.images.back || '')}" placeholder="aucune">
       </div>
       <div class="admin-field">
-        <label>Image profil</label>
-        <input type="text" data-colorway-image="side" value="${escapeHTML(colorway.images.side || '')}" placeholder="—">
+        <label>Image détail</label>
+        <input type="text" data-colorway-image="detail" value="${escapeHTML(colorway.images.detail || '')}" placeholder="—">
       </div>
     </div>
   </div>`;
@@ -410,7 +446,7 @@ function persistDraft(silent = false) {
   if (el.saveState) {
     el.saveState.textContent = ok
       ? `Brouillon enregistré à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.`
-      : 'Stockage local indisponible : exportez le JSON pour conserver vos changements.';
+      : 'Stockage local indisponible : exportez le JSON.';
     el.saveState.classList.toggle('is-dirty', !ok);
   }
   if (!silent) toast(ok ? 'Brouillon enregistré dans ce navigateur.' : 'Stockage local indisponible.');
@@ -422,6 +458,11 @@ function bindForm(product) {
 
   form.addEventListener('input', (event) => {
     const target = event.target;
+    if (target.matches('[data-bind-check]')) {
+      product[target.dataset.bindCheck] = target.checked;
+      markDirty();
+      return;
+    }
     if (target.matches('[data-bind]')) {
       const key = target.dataset.bind;
       const value = target.value;
@@ -431,7 +472,8 @@ function bindForm(product) {
         const lines = value.split('\n').map((item) => item.trim()).filter(Boolean);
         product.frames360 = lines.length >= 2 ? lines : null;
       } else if (key === 'price') {
-        product.price = Math.max(0, Number(value) || 0);
+        const num = Number(value);
+        product.price = value.trim() === '' || num <= 0 ? null : num;
       } else if (key === 'category') {
         product.category = value;
         product.categoryLabel = categoryLabelFor(value);
@@ -439,7 +481,7 @@ function bindForm(product) {
         product[key] = value;
       }
       markDirty();
-      if (key === 'name' || key === 'price' || key === 'category') {
+      if (key === 'name' || key === 'price' || key === 'category' || key === 'catalogType') {
         renderList();
       }
       return;
@@ -447,7 +489,10 @@ function bindForm(product) {
     if (target.matches('[data-base-image]')) {
       product.images[target.dataset.baseImage] = target.value.trim();
       const preview = target.closest('.admin-image')?.querySelector('.admin-image__preview');
-      if (preview) preview.innerHTML = target.value.trim() ? `<img src="${escapeHTML(target.value.trim())}" alt="">` : '<span>Aucune image</span>';
+      if (preview) {
+        const val = target.value.trim();
+        preview.innerHTML = val ? `<img src="../${escapeHTML(val)}" alt="">` : '<span>Aucune image</span>';
+      }
       markDirty();
       renderList();
       return;
@@ -457,6 +502,10 @@ function bindForm(product) {
       const colorway = product.colorways[index];
       if (!colorway) return;
       colorway[target.dataset.colorwayField] = target.value;
+      if (target.dataset.colorwayField === 'hex') {
+        const dot = target.closest('.admin-colorway')?.querySelector('.admin-colorway__dot');
+        if (dot) dot.style.background = target.value;
+      }
       markDirty();
       return;
     }
@@ -483,7 +532,7 @@ function bindForm(product) {
   });
 
   form.addEventListener('change', (event) => {
-    if (event.target.matches('[data-bind], [data-base-image], [data-colorway-field], [data-colorway-image], [data-size-offered], [data-size-stock]')) {
+    if (event.target.matches('[data-bind], [data-bind-check], [data-base-image], [data-colorway-field], [data-colorway-image], [data-size-offered], [data-size-stock]')) {
       persistDraft(true);
     }
   });
@@ -545,7 +594,7 @@ function setupDrag() {
       products.forEach((product, index) => { product.rack = index; });
       markDirty();
       renderList();
-      toast('Ordre du portant mis à jour.');
+      toast('Ordre du catalogue mis à jour.');
     });
   });
 }
@@ -583,7 +632,7 @@ async function importJson(file) {
     const products = data.products.map(toEditable).filter(Boolean);
     if (!products.length) throw new Error('Aucune pièce valide');
     state.catalog = {
-      version: data.version || 2,
+      version: data.version || 3,
       brand: data.brand || state.catalog.brand,
       collections: data.collections || state.catalog.collections || [],
       sizes: data.sizes || ALL_SIZES,
@@ -606,7 +655,7 @@ function discardDraft() {
   loadPublished().then(({ payload, source }) => {
     state.source = source;
     state.catalog = {
-      version: payload.version || 2,
+      version: payload.version || 3,
       brand: payload.brand || { name: 'LalaHouse', city: 'Porto-Novo', whatsapp: '2290144603910' },
       collections: payload.collections || [],
       sizes: payload.sizes || ALL_SIZES,
@@ -625,14 +674,11 @@ function discardDraft() {
 function renderSupabase() {
   if (!el.supabaseAuth) return;
   if (!supabase) {
-    el.supabaseAuth.innerHTML = '<p class="admin-auth-status">Non configuré. Renseignez <code>js/config/supabase.js</code> (URL + clé <em>anon</em>) et créez la table ci-dessous pour publier sans toucher au dépôt.</p>';
-    if (el.supabaseNote) {
-      el.supabaseNote.innerHTML = 'Le site fonctionne sans Supabase. Pour l’activer, exécutez le script SQL fourni dans <code>supabase/schema.sql</code>.';
-    }
+    el.supabaseAuth.innerHTML = '<p class="admin-auth-status">Non configuré. Renseignez <code>js/config/supabase.js</code> (URL + clé <em>anon</em>) et exécutez <code>supabase/schema.sql</code>.</p>';
     return;
   }
   if (state.session) {
-    el.supabaseAuth.innerHTML = `<p class="admin-auth-status">Connecté : <strong>${escapeHTML(state.session.user?.email || 'compte administrateur')}</strong></p>`;
+    el.supabaseAuth.innerHTML = `<p class="admin-auth-status">Connecté : <strong>${escapeHTML(state.session.user?.email || 'administrateur')}</strong></p>`;
     el.supabaseActions.hidden = false;
     return;
   }
@@ -662,7 +708,7 @@ async function publishSupabase() {
   const payload = toPayload();
   const { error } = await supabase.from(REMOTE_TABLE).upsert({ id: 'catalog', payload, updated_at: new Date().toISOString() });
   if (error) { toast(`Publication refusée : ${error.message}`); return; }
-  toast('Catalogue publié sur Supabase. Le site l’utilise immédiatement.');
+  toast('Catalogue publié sur Supabase.');
 }
 
 async function loadFromSupabase() {
@@ -688,7 +734,7 @@ async function boot() {
   const draft = draftStorage.load();
   const base = draft && Array.isArray(draft.products) ? draft : payload;
   state.catalog = {
-    version: base.version || 2,
+    version: base.version || 3,
     brand: base.brand || { name: 'LalaHouse', city: 'Porto-Novo', whatsapp: '2290144603910' },
     collections: base.collections || [],
     sizes: base.sizes || ALL_SIZES,
@@ -738,14 +784,13 @@ async function boot() {
     toast('Déconnecté.');
   });
 
-  // Aperçu local : bascule le drapeau lu par la vitrine.
   const previewToggle = document.querySelector('[data-preview-toggle]');
   previewToggle?.addEventListener('click', () => {
     state.preview = !state.preview;
     setPreviewMode(state.preview);
     previewToggle.setAttribute('aria-pressed', String(state.preview));
     toast(state.preview
-      ? 'Aperçu local activé : la boutique de cet onglet affiche votre brouillon.'
+      ? 'Aperçu local activé : la boutique affiche votre brouillon dans ce navigateur.'
       : 'Aperçu local désactivé : la boutique affiche la version publiée.');
   });
   if (window.localStorage.getItem('lalahouse.catalog.preview') === '1') {
